@@ -1,0 +1,49 @@
+# GridGuard energy dispatch order gate
+
+A Harbor style long horizon task: harden a feeder dispatch order
+gate that verifies signed setpoint orders against key status, role
+policy, replay state, feeder capacity, ramp limits, maintenance
+windows, and curtailment caps, with redacted audit output.
+
+Performance targets frame the work. The seeded bench processes
+20000 signed orders across eight feeders and must finish inside
+5 seconds with peak resident memory under 128 MB. Output is
+deterministic for a fixed seed, and megawatt arithmetic is exact
+Decimal work at three decimal places.
+
+## Layout
+
+1. app/gridguard holds the baseline gate and the command line entry.
+2. instruction.md is the full task contract for a solver.
+3. tests holds the behavior suite, bench checks, and audit checks.
+4. solution holds solve.sh plus reference and alternative patches.
+5. reports holds the verification runners and measured evidence.
+6. milestones and checkpoints hold the M1 to M4 dependency graph,
+   trace, and replayable checkpoint inputs with expected outputs.
+7. docs/PROVENANCE.md records sources, licenses, and the training
+   and evaluation grant.
+
+## Verify
+
+Clone the repository, then run the verification entrypoint. It runs
+the suite against the baseline, the reference patch, and the
+alternative patch, then negative controls, milestone replay, the
+isolated model trial, the compliance scan, and mutation testing,
+and finally rebuilds and checks reports/SHA256SUMS.
+
+```bash
+bash scripts/verify_task.sh
+sha256sum -c reports/SHA256SUMS
+```
+
+The solve container carries only the application workspace. The
+verify container adds tests, solution, reports, milestones, and
+checkpoints. Both run with no network. The runtime is Python 3.12
+standard library only, so the image builds offline once the base
+image is present.
+
+```bash
+docker compose build
+docker compose run --rm solve
+docker compose run --rm verify
+```

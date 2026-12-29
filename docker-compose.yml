@@ -1,0 +1,23 @@
+services:
+  solve:
+    build:
+      context: .
+      target: base
+    working_dir: /workspace
+    environment:
+      PYTHONPATH: /workspace/app
+    volumes:
+      - ./app:/workspace/app
+    network_mode: none
+    mem_limit: 256m
+    command: ["python3", "-m", "gridguard", "bench", "--records", "20000", "--seed", "17257"]
+  verify:
+    build:
+      context: .
+      target: verify
+    working_dir: /workspace
+    environment:
+      PYTHONPATH: /workspace/app
+    network_mode: none
+    mem_limit: 512m
+    command: ["python3", "-m", "unittest", "discover", "-s", "/tests"]

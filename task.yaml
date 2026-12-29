@@ -1,0 +1,36 @@
+name: energy-dispatch-order-gate
+version: "1.0"
+category: security-hardening-compliance
+domain: energy-dispatch
+difficulty: expert
+description: >-
+  Harden a feeder dispatch order gate so signed setpoint orders are
+  verified against key status, role policy, replay state, feeder
+  capacity, ramp limits, maintenance windows, and curtailment caps,
+  with redacted audit output and a seeded latency and memory bench.
+instruction: instruction.md
+environment:
+  dockerfile: Dockerfile
+  compose: docker-compose.yml
+  solve_service: solve
+  verify_service: verify
+workspace: app
+tests: tests
+solution:
+  solve_script: solution/solve.sh
+  reference_patch: solution/reference.patch
+  alt_impl_patch: solution/alt_impl.patch
+milestones:
+  dag: milestones/DAG.json
+  trace: milestones/trace.jsonl
+  checkpoints: checkpoints
+reports:
+  verify_script: scripts/verify_task.sh
+  mutation_report: reports/mutation_report.json
+  manifest: reports/SHA256SUMS
+limits:
+  bench_records: 20000
+  bench_seed: 17257
+  bench_seconds_target: 5
+  peak_rss_mb_target: 128
+license: MIT
