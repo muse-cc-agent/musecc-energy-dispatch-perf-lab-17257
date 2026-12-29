@@ -1,6 +1,6 @@
 --- a/app/gridguard/engine.py
 +++ b/app/gridguard/engine.py
-@@ -1,104 +1,297 @@
+@@ -1,104 +1,346 @@
 -"""GridGuard dispatch order gate, initial version.
 -
 -Known gaps tracked for the hardening pass: order signatures are not
@@ -157,9 +157,16 @@
 +    if isinstance(entry, dict):
 +        if entry.get("status", "active") != "active":
 +            return "retired_key"
-+        entry = entry.get("material")
-+        if not isinstance(entry, str) or not entry:
++        material = entry.get("material")
++        if not isinstance(material, str) or not material:
 +            return "unknown_key"
++        if entry.get("not_after") is not None:
++            deadline = _moment(entry.get("not_after"))
++            if deadline is None:
++                return "unknown_key"
++            if parsed["valid_from"] > deadline:
++                return "key_expired"
++        entry = material
 +    if not isinstance(entry, str):
 +        return "unknown_key"
 +    parsed["material"] = entry
@@ -208,6 +215,9 @@
 +    capacity, _ramp = parsed["limits"]
 +    if ctx.cap is not None and ctx.cap < capacity and parsed["setpoint"] > ctx.cap:
 +        return "curtailment_cap"
++    derating = _gate_derating(ctx, order, parsed)
++    if derating:
++        return derating
 +    return "capacity_exceeded" if parsed["setpoint"] > capacity else None
 +
 +
@@ -225,9 +235,48 @@
 +    return "ramp_exceeded" if abs(parsed["setpoint"] - mw) > ramp * minutes else None
 +
 +
++def _gate_derating(ctx, order, parsed):
++    capacity, _ramp = parsed["limits"]
++    caps = []
++    for window in ctx.config.get("derating") or []:
++        if not isinstance(window, dict) or window.get("feeder_id") != order["feeder_id"]:
++            continue
++        start, end = _moment(window.get("start")), _moment(window.get("end"))
++        cap = _mw(window.get("cap_mw"))
++        if start and end and cap is not None and start <= parsed["valid_from"] < end:
++            caps.append(cap)
++    if caps and min(caps) < capacity and parsed["setpoint"] > min(caps):
++        return "derating_cap"
++    return None
++
++
++def _gate_group(ctx, order, parsed):
++    for group in (ctx.config.get("feeder_groups") or {}).values():
++        if not isinstance(group, dict):
++            continue
++        members = group.get("feeders") or []
++        if order["feeder_id"] not in members:
++            continue
++        cap = _mw(group.get("cap_mw"))
++        if cap is None:
++            continue
++        projected = parsed["setpoint"]
++        for member in members:
++            if member == order["feeder_id"]:
++                continue
++            previous = ctx.last.get(member)
++            if previous:
++                mw = _mw(previous.get("mw"))
++                if mw is not None:
++                    projected += mw
++        if projected > cap:
++            return "group_cap_exceeded"
++    return None
++
++
 +GATES = [_gate_shape, _gate_feeder, _gate_role, _gate_key, _gate_signature,
 +         _gate_window, _gate_replay, _gate_maintenance, _gate_capacity,
-+         _gate_ramp]
++         _gate_derating, _gate_group, _gate_ramp]
  
  
  def process_orders(orders, config, state=None):
@@ -248,6 +297,38 @@
 -                              "status": "rejected", "reason": "malformed",
 -                              "setpoint_mw": None, "valid_from": None})
 -            by_reason["malformed"] = by_reason.get("malformed", 0) + 1
+-            continue
+-        accepted += 1
+-        mw = float(order.get("setpoint_mw") or 0)
+-        feeder_final[order.get("feeder_id")] = "%.3f" % mw
+-        decisions.append({
+-            "order_id": order.get("order_id"),
+-            "feeder_id": order.get("feeder_id"),
+-            "status": "accepted",
+-            "reason": "accepted",
+-            "setpoint_mw": "%.3f" % mw,
+-            "valid_from": order.get("valid_from"),
+-        })
+-        audit.append({
+-            "order_id": order.get("order_id"),
+-            "feeder_id": order.get("feeder_id"),
+-            "operator_redacted": order.get("operator_id"),
+-            "status": "accepted",
+-            "reason": "accepted",
+-            "valid_from": order.get("valid_from"),
+-        })
+-    total = sum(float(v) for v in feeder_final.values())
+-    summary = {
+-        "total": len(decisions),
+-        "accepted": accepted,
+-        "rejected": len(decisions) - accepted,
+-        "by_reason": by_reason,
+-        "feeder_final_mw": feeder_final,
+-        "total_final_mw": "%.3f" % total,
+-        "peak_utilization": 0.0,
+-        "audit_retention_days": int(config.get("audit_retention_days", 2555)),
+-        "redacted_fields": [],
+-    }
 +    for order in queue:
 +        parsed = {}
 +        verdict = None
@@ -283,38 +364,7 @@
 +    for feeder_id in sorted(ctx.last):
 +        mw = _mw(ctx.last[feeder_id].get("mw"))
 +        if mw is None:
-             continue
--        accepted += 1
--        mw = float(order.get("setpoint_mw") or 0)
--        feeder_final[order.get("feeder_id")] = "%.3f" % mw
--        decisions.append({
--            "order_id": order.get("order_id"),
--            "feeder_id": order.get("feeder_id"),
--            "status": "accepted",
--            "reason": "accepted",
--            "setpoint_mw": "%.3f" % mw,
--            "valid_from": order.get("valid_from"),
--        })
--        audit.append({
--            "order_id": order.get("order_id"),
--            "feeder_id": order.get("feeder_id"),
--            "operator_redacted": order.get("operator_id"),
--            "status": "accepted",
--            "reason": "accepted",
--            "valid_from": order.get("valid_from"),
--        })
--    total = sum(float(v) for v in feeder_final.values())
--    summary = {
--        "total": len(decisions),
--        "accepted": accepted,
--        "rejected": len(decisions) - accepted,
--        "by_reason": by_reason,
--        "feeder_final_mw": feeder_final,
--        "total_final_mw": "%.3f" % total,
--        "peak_utilization": 0.0,
--        "audit_retention_days": int(config.get("audit_retention_days", 2555)),
--        "redacted_fields": [],
--    }
++            continue
 +        finals[feeder_id] = _mw_text(mw)
 +        total += mw
 +        limits = ctx.feeder(feeder_id)
@@ -368,7 +418,7 @@
  
      @property
      def state(self):
-@@ -114,36 +307,41 @@
+@@ -114,36 +356,41 @@
      if not isinstance(records, int) or isinstance(records, bool) or records <= 0:
          raise ValueError("records must be a positive integer")
      rng = random.Random(seed)

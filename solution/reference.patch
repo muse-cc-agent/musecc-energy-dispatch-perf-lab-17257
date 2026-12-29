@@ -1,6 +1,6 @@
 --- a/app/gridguard/engine.py
 +++ b/app/gridguard/engine.py
-@@ -1,95 +1,341 @@
+@@ -1,95 +1,392 @@
 -"""GridGuard dispatch order gate, initial version.
 -
 -Known gaps tracked for the hardening pass: order signatures are not
@@ -108,7 +108,7 @@
 +    return text[:2] + "***" + text[-1]
 +
 +
-+def _key_entry(config, key_id):
++def _key_entry(config, key_id, moment=None):
 +    entry = (config.get("keys") or {}).get(key_id)
 +    if entry is None:
 +        return None, "unknown_key"
@@ -120,6 +120,12 @@
 +        material = entry.get("material")
 +        if not isinstance(material, str) or not material:
 +            return None, "unknown_key"
++        if entry.get("not_after") is not None:
++            deadline = _parse_ts(entry.get("not_after"))
++            if deadline is None:
++                return None, "unknown_key"
++            if moment is not None and moment > deadline:
++                return None, "key_expired"
 +        return material, None
 +    return None, "unknown_key"
 +
@@ -144,6 +150,43 @@
 +        start = _parse_ts(window.get("start"))
 +        end = _parse_ts(window.get("end"))
 +        if start and end and start <= moment < end:
++            return True
++    return False
++
++
++def _derating_cap(config, feeder_id, moment):
++    caps = []
++    for window in config.get("derating") or []:
++        if not isinstance(window, dict) or window.get("feeder_id") != feeder_id:
++            continue
++        start = _parse_ts(window.get("start"))
++        end = _parse_ts(window.get("end"))
++        cap = _parse_mw(window.get("cap_mw"))
++        if start and end and cap is not None and start <= moment < end:
++            caps.append(cap)
++    return min(caps) if caps else None
++
++
++def _group_breach(config, state, feeder_id, setpoint):
++    for group in (config.get("feeder_groups") or {}).values():
++        if not isinstance(group, dict):
++            continue
++        members = group.get("feeders") or []
++        if feeder_id not in members:
++            continue
++        cap = _parse_mw(group.get("cap_mw"))
++        if cap is None:
++            continue
++        projected = setpoint
++        for member in members:
++            if member == feeder_id:
++                continue
++            last = state["last_setpoint"].get(member)
++            if last is not None:
++                mw = _parse_mw(last.get("mw"))
++                if mw is not None:
++                    projected += mw
++        if projected > cap:
 +            return True
 +    return False
 +
@@ -237,7 +280,7 @@
 +            reason = "unauthorized_role"
 +        material = None
 +        if reason is None:
-+            material, reason = _key_entry(config, order["key_id"])
++            material, reason = _key_entry(config, order["key_id"], parsed["valid_from"])
 +        if reason is None:
 +            expected = sign_order(order, material)
 +            if not hmac.compare_digest(expected, order["signature"].lower()):
@@ -270,8 +313,16 @@
 +            if (curtailment is not None and curtailment < capacity
 +                    and parsed["setpoint"] > curtailment):
 +                reason = "curtailment_cap"
++            elif (lambda cap: cap is not None and cap < capacity
++                  and parsed["setpoint"] > cap)(
++                    _derating_cap(config, order["feeder_id"],
++                                  parsed["valid_from"])):
++                reason = "derating_cap"
 +            elif parsed["setpoint"] > capacity:
 +                reason = "capacity_exceeded"
++            elif _group_breach(config, work, order["feeder_id"],
++                               parsed["setpoint"]):
++                reason = "group_cap_exceeded"
 +        if reason is None:
 +            capacity, ramp = limits
 +            last = work["last_setpoint"].get(order["feeder_id"])
@@ -389,7 +440,7 @@
          "total_final_mw": summary.get("total_final_mw", "0.000"),
          "peak_utilization": summary.get("peak_utilization", 0.0),
      }
-@@ -114,25 +360,39 @@
+@@ -114,25 +411,39 @@
      if not isinstance(records, int) or isinstance(records, bool) or records <= 0:
          raise ValueError("records must be a positive integer")
      rng = random.Random(seed)

@@ -38,23 +38,26 @@ signature that does not match is rejected as bad_signature.
 
 Config carries feeders with capacity_mw and ramp_mw_per_min per
 feeder, a keys mapping where each entry is either key material or a
-dict with material and status, allowed_roles, an optional now
+dict with material, status, and an optional not_after deadline
+that rejects orders whose valid_from is later, allowed_roles, an optional now
 timestamp, optional maintenance windows, an optional
-curtailment_cap_mw, max_future_skew_seconds defaulting to 300, and
+curtailment_cap_mw, derating windows with a temporary cap_mw,
+feeder_groups with an aggregate cap_mw across member feeders,
+max_future_skew_seconds defaulting to 300, and
 audit_retention_days defaulting to 2555.
 
 ## Gate order
 
 Orders are processed sorted by valid_from then order_id. The first
 failing gate fixes the rejection reason, in this priority: malformed,
-unknown_feeder, unauthorized_role, unknown_key, retired_key,
+unknown_feeder, unauthorized_role, unknown_key, retired_key, key_expired,
 bad_signature, window_too_long (validity span over four hours),
 expired (valid_until at or before config now), issued_late (issued
 more than the skew after valid_from), issued_early (issued more
 than a day before valid_from), duplicate, duplicate_conflict,
 replay_nonce, maintenance_window (valid_from inside a window for
-that feeder, end exclusive), curtailment_cap, capacity_exceeded,
-stale_order, ramp_exceeded.
+that feeder, end exclusive), curtailment_cap, derating_cap,
+capacity_exceeded, group_cap_exceeded, stale_order, ramp_exceeded.
 
 Duplicate means the same order_id with the same signed payload was
 already accepted. Duplicate conflict means the order_id was accepted
@@ -96,3 +99,12 @@ peak_rss_mb, and a checksum of the decisions. The same seed must
 produce the same checksum. Non positive record counts raise
 ValueError. All data is synthetic; no real grid, customer, or
 operator data appears anywhere in the task.
+
+Feeder groups model a shared substation limit. When a group lists
+the order feeder, the projected total replaces that feeder last
+accepted setpoint with the new setpoint and adds the last accepted
+setpoints of the other member feeders. A projected total above the
+group cap is rejected as group_cap_exceeded, and exactly at the cap
+passes. Derating windows temporarily lower one feeder ceiling; the
+lowest active derating cap binds when it is below nameplate
+capacity, with the same boundary rule.

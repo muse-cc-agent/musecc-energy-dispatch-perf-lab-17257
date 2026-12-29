@@ -72,6 +72,10 @@ MUTANTS = [
      '"seen_nonces": [],'),
     ("last_setpoint_time_shifted", '"at": _fmt_ts(parsed["valid_from"]),',
      '"at": _fmt_ts(parsed["valid_until"]),'),
+    ("group_cap_boundary", "if projected > cap:", "if projected >= cap:"),
+    ("derating_boundary", "and parsed[\"setpoint\"] > cap)(", "and parsed[\"setpoint\"] >= cap)("),
+    ("key_expiry_boundary", "if moment is not None and moment > deadline:",
+     "if moment is not None and moment >= deadline:"),
     ("role_gate_inverted", 'if reason is None and order["operator_role"] not in allowed_roles:',
      'if reason is None and order["operator_role"] in allowed_roles:'),
 ]

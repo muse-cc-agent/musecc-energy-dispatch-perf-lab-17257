@@ -47,3 +47,25 @@ docker compose build
 docker compose run --rm solve
 docker compose run --rm verify
 ```
+
+## Gate behavior
+
+Orders are processed sorted by valid_from then order_id, and the
+first failing gate fixes the rejection reason. The priority runs
+from malformed shape through unknown feeder, unauthorized role,
+unknown or retired key, and bad signature, then validity window
+checks, duplicate and replay state, maintenance windows,
+curtailment cap, derating cap, feeder capacity, substation group
+cap, stale order, and ramp limit. Key entries may also carry a
+not_after deadline.
+Rejected orders consume neither order identifier nor nonce, and
+accepted state round trips through JSON so replay, duplicate, and
+ramp checks survive across batches.
+
+The reference implementation and the alternative staged pipeline in
+solution/alt_impl.patch both pass the same 64 test behavior suite.
+The baseline fails 44 of those tests. Five partial implementations
+missing one guard each are rejected, and 35 targeted mutants of the
+reference engine are all detected. Measured evidence for each claim
+lives under reports, including the seeded bench log in
+reports/bench_run.txt.

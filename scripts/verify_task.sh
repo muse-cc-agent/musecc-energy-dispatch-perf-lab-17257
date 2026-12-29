@@ -32,6 +32,13 @@ run_variant nop "" fail reports/nop_run.txt
 run_variant oracle solution/reference.patch pass reports/oracle_run.txt
 run_variant alt_impl solution/alt_impl.patch pass reports/alt_run.txt
 
+bench_tmp="$(mktemp -d)"
+cp -r "$ROOT/app" "$bench_tmp/"
+(cd "$bench_tmp" && patch -p1 -s < "$ROOT/solution/reference.patch") || fail=1
+(cd "$bench_tmp" && PYTHONPATH=app PYTHONDONTWRITEBYTECODE=1 python3 -m gridguard bench --records 20000 --seed 17257) > "$ROOT/reports/bench_run.txt" 2>&1 || fail=1
+cat "$ROOT/reports/bench_run.txt"
+rm -rf "$bench_tmp"
+
 python3 reports/run_negative_controls.py || fail=1
 python3 reports/run_milestones.py || fail=1
 python3 reports/run_model_trial.py || fail=1

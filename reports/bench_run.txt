@@ -1,0 +1,1 @@
+{"accepted": 20000, "checksum": "d1533f68dba91a3071f9541fb63bedee18a171aff874882ebefcedfe3fa206ca", "peak_rss_mb": 60.484, "records": 20000, "records_per_second": 13429.42, "rejected": 0, "seconds": 1.489268, "seed": 17257}

@@ -352,3 +352,113 @@ class AuditAndComplianceTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ConfigVariantTests(unittest.TestCase):
+    def test_active_dict_key_accepted(self):
+        config = make_config(keys={"key-a": {"material": MATERIAL,
+                                             "status": "active"}})
+        result = process_orders([make_order()], config)
+        self.assertEqual(reason_of(result), "accepted")
+
+    def test_custom_skew_allows_later_issue(self):
+        config = make_config(max_future_skew_seconds=900)
+        result = process_orders(
+            [make_order(issued_at="2027-01-01T01:10:00Z")], config)
+        self.assertEqual(reason_of(result), "accepted")
+
+    def test_custom_retention_days_flow_through(self):
+        config = make_config(audit_retention_days=3650)
+        result = process_orders([make_order()], config)
+        self.assertEqual(result["summary"]["audit_retention_days"], 3650)
+        self.assertEqual(compliance_report(result)["audit_retention_days"],
+                         3650)
+
+    def test_maintenance_on_other_feeder_ignored(self):
+        config = make_config(maintenance=[{
+            "feeder_id": "F02",
+            "start": "2027-01-01T00:30:00Z",
+            "end": "2027-01-01T01:30:00Z",
+        }])
+        result = process_orders([make_order()], config)
+        self.assertEqual(reason_of(result), "accepted")
+
+    def test_curtailment_above_capacity_leaves_capacity_reason(self):
+        config = make_config(curtailment_cap_mw="400.000")
+        result = process_orders([make_order(setpoint_mw="350.000")], config)
+        self.assertEqual(reason_of(result), "capacity_exceeded")
+
+    def test_duplicate_detected_across_state_resume(self):
+        engine = DispatchEngine(make_config())
+        engine.process([make_order()])
+        state = json.loads(json.dumps(engine.state))
+        resumed = DispatchEngine(make_config(), state)
+        self.assertEqual(reason_of(resumed.process([make_order()])),
+                         "duplicate")
+
+
+class TopologyAndKeyLifetimeTests(unittest.TestCase):
+    def test_group_cap_counts_other_feeders(self):
+        config = make_config(feeder_groups={
+            "north": {"feeders": ["F01", "F02"], "cap_mw": "150.000"}})
+        orders = [make_order(),
+                  make_order(order_id="ord-2", feeder_id="F02",
+                             nonce="nonce-0002", setpoint_mw="60.000")]
+        result = process_orders(orders, config)
+        self.assertEqual(reason_of(result, 1), "group_cap_exceeded")
+
+    def test_group_cap_boundary_accepted(self):
+        config = make_config(feeder_groups={
+            "north": {"feeders": ["F01", "F02"], "cap_mw": "160.000"}})
+        orders = [make_order(),
+                  make_order(order_id="ord-2", feeder_id="F02",
+                             nonce="nonce-0002", setpoint_mw="60.000")]
+        result = process_orders(orders, config)
+        self.assertEqual(result["summary"]["accepted"], 2)
+
+    def test_group_cap_uses_projected_replacement(self):
+        config = make_config(feeder_groups={
+            "north": {"feeders": ["F01", "F02"], "cap_mw": "150.000"}})
+        orders = [make_order(),
+                  make_order(order_id="ord-2", nonce="nonce-0002",
+                             issued_at="2027-01-01T01:09:00Z",
+                             valid_from="2027-01-01T01:10:00Z",
+                             valid_until="2027-01-01T02:10:00Z",
+                             setpoint_mw="140.000")]
+        result = process_orders(orders, config)
+        self.assertEqual(reason_of(result, 1), "accepted")
+
+    def test_derating_cap(self):
+        config = make_config(derating=[{
+            "feeder_id": "F01", "start": "2027-01-01T00:30:00Z",
+            "end": "2027-01-01T01:30:00Z", "cap_mw": "80.000"}])
+        result = process_orders([make_order()], config)
+        self.assertEqual(reason_of(result), "derating_cap")
+
+    def test_derating_boundary_accepted(self):
+        config = make_config(derating=[{
+            "feeder_id": "F01", "start": "2027-01-01T00:30:00Z",
+            "end": "2027-01-01T01:30:00Z", "cap_mw": "100.000"}])
+        result = process_orders([make_order()], config)
+        self.assertEqual(reason_of(result), "accepted")
+
+    def test_derating_inactive_outside_window(self):
+        config = make_config(derating=[{
+            "feeder_id": "F01", "start": "2027-01-01T02:30:00Z",
+            "end": "2027-01-01T03:30:00Z", "cap_mw": "80.000"}])
+        result = process_orders([make_order()], config)
+        self.assertEqual(reason_of(result), "accepted")
+
+    def test_key_expired_after_not_after(self):
+        config = make_config(keys={"key-a": {
+            "material": MATERIAL, "status": "active",
+            "not_after": "2027-01-01T00:30:00Z"}})
+        result = process_orders([make_order()], config)
+        self.assertEqual(reason_of(result), "key_expired")
+
+    def test_key_valid_at_not_after_boundary(self):
+        config = make_config(keys={"key-a": {
+            "material": MATERIAL, "status": "active",
+            "not_after": "2027-01-01T01:00:00Z"}})
+        result = process_orders([make_order()], config)
+        self.assertEqual(reason_of(result), "accepted")
