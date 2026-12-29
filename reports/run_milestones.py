@@ -29,7 +29,9 @@ def main():
         dag = json.loads((ROOT / "milestones" / "DAG.json").read_text(
             encoding="utf-8"))
         for node in dag["milestones"]:
-            checkpoint = ROOT / "checkpoints" / node["checkpoint"]
+            checkpoint_dir = node.get(
+                "checkpoint_dir", "checkpoints/" + node["checkpoint"])
+            checkpoint = ROOT / checkpoint_dir
             config = json.loads((checkpoint / "config.json").read_text(
                 encoding="utf-8"))
             orders = [json.loads(line) for line in
@@ -50,6 +52,7 @@ def main():
             matched = actual == expected
             rows.append({"milestone_id": node["id"],
                          "checkpoint": node["checkpoint"],
+                         "checkpoint_dir": checkpoint_dir,
                          "orders": len(orders), "matched": matched,
                          "wait_ms": wait_ms, "actual": actual})
             print("%s matched=%s orders=%d wait_ms=%.3f"

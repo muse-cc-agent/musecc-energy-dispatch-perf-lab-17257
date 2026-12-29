@@ -1,6 +1,6 @@
-audit_redaction_omitted rejected=true exit=1 tests=61 failures=2 elapsed_s=0.131
-capacity_limit_omitted rejected=true exit=1 tests=61 failures=2 elapsed_s=0.127
-ramp_limit_omitted rejected=true exit=1 tests=61 failures=1 elapsed_s=0.120
-replay_state_omitted rejected=true exit=1 tests=61 failures=2 elapsed_s=0.110
-signature_check_omitted rejected=true exit=1 tests=61 failures=3 elapsed_s=0.118
+audit_redaction_omitted rejected=true exit=1 tests=61 failures=2 elapsed_s=0.118
+capacity_limit_omitted rejected=true exit=1 tests=61 failures=2 elapsed_s=0.121
+ramp_limit_omitted rejected=true exit=1 tests=61 failures=1 elapsed_s=0.118
+replay_state_omitted rejected=true exit=1 tests=61 failures=2 elapsed_s=0.130
+signature_check_omitted rejected=true exit=1 tests=61 failures=3 elapsed_s=0.125
 controls=5 all_rejected=true

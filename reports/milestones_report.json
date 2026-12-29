@@ -17,10 +17,11 @@
         "total_final_mw": "100.000"
       },
       "checkpoint": "m1",
+      "checkpoint_dir": "checkpoints/m1",
       "matched": true,
       "milestone_id": "M1",
       "orders": 4,
-      "wait_ms": 0.449
+      "wait_ms": 0.434
     },
     {
       "actual": {
@@ -38,10 +39,11 @@
         "total_final_mw": "100.000"
       },
       "checkpoint": "m2",
+      "checkpoint_dir": "checkpoints/m2",
       "matched": true,
       "milestone_id": "M2",
       "orders": 4,
-      "wait_ms": 0.377
+      "wait_ms": 0.383
     },
     {
       "actual": {
@@ -59,10 +61,11 @@
         "total_final_mw": "100.000"
       },
       "checkpoint": "m3",
+      "checkpoint_dir": "checkpoints/m3",
       "matched": true,
       "milestone_id": "M3",
       "orders": 4,
-      "wait_ms": 0.38
+      "wait_ms": 0.365
     },
     {
       "actual": {
@@ -80,10 +83,11 @@
         "total_final_mw": "160.000"
       },
       "checkpoint": "m4",
+      "checkpoint_dir": "checkpoints/m4",
       "matched": true,
       "milestone_id": "M4",
       "orders": 3,
-      "wait_ms": 0.238
+      "wait_ms": 0.243
     }
   ]
 }

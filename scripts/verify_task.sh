@@ -4,17 +4,34 @@
 # then negative controls, milestone replay, the isolated model
 # trial, the compliance scan, and mutation testing. Finally it
 # rebuilds reports/SHA256SUMS and checks every entry.
+# Diffs are applied and the manifest is built in pure Python, so
+# this runs in a bare python:3.12-slim container.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 ROOT="$(pwd)"
+export PYTHONDONTWRITEBYTECODE=1
 fail=0
+
+apply_patch() {
+  # $1 = target directory, $2 = patch path relative to the repo root
+  python3 - "$ROOT" "$1" "$ROOT/$2" <<'PY'
+import sys
+from pathlib import Path
+
+root, work, patch_file = sys.argv[1:4]
+sys.path.insert(0, str(Path(root) / "reports"))
+from _harness import apply_unified_diff
+
+apply_unified_diff(Path(work), Path(patch_file))
+PY
+}
 
 run_variant() {
   name="$1"; patch_file="$2"; expect="$3"; outfile="$4"
   tmp="$(mktemp -d)"
   cp -r "$ROOT/app" "$ROOT/tests" "$tmp/"
   if [ -n "$patch_file" ]; then
-    (cd "$tmp" && patch -p1 -s < "$ROOT/$patch_file") || { echo "$name patch failed"; fail=1; }
+    apply_patch "$tmp" "$patch_file" || { echo "$name patch failed"; fail=1; }
   fi
   start=$(date +%s.%N)
   (cd "$tmp" && PYTHONPATH=app PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests) > "$ROOT/$outfile" 2>&1
@@ -34,7 +51,7 @@ run_variant alt_impl solution/alt_impl.patch pass reports/alt_run.txt
 
 bench_tmp="$(mktemp -d)"
 cp -r "$ROOT/app" "$bench_tmp/"
-(cd "$bench_tmp" && patch -p1 -s < "$ROOT/solution/reference.patch") || fail=1
+apply_patch "$bench_tmp" solution/reference.patch || fail=1
 (cd "$bench_tmp" && PYTHONPATH=app PYTHONDONTWRITEBYTECODE=1 python3 -m gridguard bench --records 20000 --seed 17257) > "$ROOT/reports/bench_run.txt" 2>&1 || fail=1
 cat "$ROOT/reports/bench_run.txt"
 rm -rf "$bench_tmp"
@@ -45,36 +62,37 @@ python3 reports/run_model_trial.py || fail=1
 python3 reports/run_compliance.py || fail=1
 python3 reports/run_mutants.py || fail=1
 
-python3 - <<'PY'
+python3 - <<'PY' || fail=1
 import hashlib
-import subprocess
+import sys
 from pathlib import Path
 
 root = Path.cwd()
 manifest = "reports/SHA256SUMS"
-rels = []
-proc = subprocess.run(
-    ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
-    capture_output=True)
-if proc.returncode == 0 and proc.stdout:
-    rels = sorted(p.decode() for p in proc.stdout.split(b"\x00") if p)
-if not rels:
-    rels = sorted(
-        fp.relative_to(root).as_posix()
-        for fp in root.rglob("*") if fp.is_file()
-        and "__pycache__" not in fp.parts
-        and ".git" not in fp.parts)
+skip_dirs = {".git", "__pycache__", ".pytest_cache", ".venv"}
+rels = sorted(
+    fp.relative_to(root).as_posix()
+    for fp in root.rglob("*")
+    if fp.is_file()
+    and not skip_dirs.intersection(fp.relative_to(root).parts)
+    and fp.suffix != ".pyc"
+    and fp.relative_to(root).as_posix() != manifest)
 entries = []
 for rel in rels:
-    if rel == manifest or rel.startswith(".git/"):
-        continue
-    fp = root / rel
-    if fp.is_file():
-        entries.append("%s  %s" % (hashlib.sha256(fp.read_bytes()).hexdigest(), rel))
+    digest = hashlib.sha256((root / rel).read_bytes()).hexdigest()
+    entries.append("%s  %s" % (digest, rel))
 Path(manifest).write_text("\n".join(entries) + "\n", encoding="utf-8")
 print("SHA256SUMS entries=%d" % len(entries))
+
+checked = 0
+for line in Path(manifest).read_text(encoding="utf-8").splitlines():
+    digest, rel = line.split("  ", 1)
+    actual = hashlib.sha256((root / rel).read_bytes()).hexdigest()
+    if actual != digest:
+        print("SHA256SUMS mismatch: %s" % rel)
+        sys.exit(1)
+    checked += 1
+print("SHA256SUMS checked_ok=%d" % checked)
 PY
-sha256sum -c reports/SHA256SUMS > /tmp/gridguard-sha-check.txt 2>&1 || fail=1
-grep -c ": OK" /tmp/gridguard-sha-check.txt || true
 echo "verify_task fail=$fail"
 exit "$fail"

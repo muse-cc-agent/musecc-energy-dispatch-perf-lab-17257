@@ -3,7 +3,7 @@ F....FF..FF.F..F.FF.F.FF.FFFFFFFFFFFFFFFFFFFF..FFFFFFFFF.F..F.F.
 FAIL: test_decisions_depend_on_signature_not_order_id (test_anti_cheat.AntiCheatTests.test_decisions_depend_on_signature_not_order_id)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/tmp.24Z56EZtxH/tests/test_anti_cheat.py", line 35, in test_decisions_depend_on_signature_not_order_id
+  File "/tmp/tmp.TpPx3PbB1D/tests/test_anti_cheat.py", line 35, in test_decisions_depend_on_signature_not_order_id
     self.assertEqual(rejected["decisions"][0]["reason"], "bad_signature")
 AssertionError: 'accepted' != 'bad_signature'
 - accepted
@@ -14,7 +14,7 @@ AssertionError: 'accepted' != 'bad_signature'
 FAIL: test_audit_redacts_operator (test_dispatch.AuditAndComplianceTests.test_audit_redacts_operator)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/tmp.24Z56EZtxH/tests/test_dispatch.py", line 307, in test_audit_redacts_operator
+  File "/tmp/tmp.TpPx3PbB1D/tests/test_dispatch.py", line 307, in test_audit_redacts_operator
     self.assertEqual(result["audit"][0]["operator_redacted"], "op***2")
 AssertionError: 'operator-jane-42' != 'op***2'
 - operator-jane-42
@@ -25,7 +25,7 @@ AssertionError: 'operator-jane-42' != 'op***2'
 FAIL: test_compliance_report (test_dispatch.AuditAndComplianceTests.test_compliance_report)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/tmp.24Z56EZtxH/tests/test_dispatch.py", line 330, in test_compliance_report
+  File "/tmp/tmp.TpPx3PbB1D/tests/test_dispatch.py", line 330, in test_compliance_report
     self.assertEqual(report["accepted"], 1)
 AssertionError: 2 != 1
 
@@ -33,7 +33,7 @@ AssertionError: 2 != 1
 FAIL: test_redact_short_identifier (test_dispatch.AuditAndComplianceTests.test_redact_short_identifier)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/tmp.24Z56EZtxH/tests/test_dispatch.py", line 312, in test_redact_short_identifier
+  File "/tmp/tmp.TpPx3PbB1D/tests/test_dispatch.py", line 312, in test_redact_short_identifier
     self.assertEqual(redact_operator("ab"), "***")
 AssertionError: 'ab' != '***'
 - ab
@@ -44,7 +44,7 @@ AssertionError: 'ab' != '***'
 FAIL: test_rejected_orders_still_audited (test_dispatch.AuditAndComplianceTests.test_rejected_orders_still_audited)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/tmp.24Z56EZtxH/tests/test_dispatch.py", line 319, in test_rejected_orders_still_audited
+  File "/tmp/tmp.TpPx3PbB1D/tests/test_dispatch.py", line 319, in test_rejected_orders_still_audited
     self.assertEqual(result["audit"][0]["reason"], "unauthorized_role")
 AssertionError: 'accepted' != 'unauthorized_role'
 - accepted
@@ -55,7 +55,7 @@ AssertionError: 'accepted' != 'unauthorized_role'
 FAIL: test_curtailment_above_capacity_leaves_capacity_reason (test_dispatch.ConfigVariantTests.test_curtailment_above_capacity_leaves_capacity_reason)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/tmp.24Z56EZtxH/tests/test_dispatch.py", line 389, in test_curtailment_above_capacity_leaves_capacity_reason
+  File "/tmp/tmp.TpPx3PbB1D/tests/test_dispatch.py", line 389, in test_curtailment_above_capacity_leaves_capacity_reason
     self.assertEqual(reason_of(result), "capacity_exceeded")
 AssertionError: 'accepted' != 'capacity_exceeded'
 - accepted
@@ -66,7 +66,7 @@ AssertionError: 'accepted' != 'capacity_exceeded'
 FAIL: test_duplicate_detected_across_state_resume (test_dispatch.ConfigVariantTests.test_duplicate_detected_across_state_resume)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/tmp.24Z56EZtxH/tests/test_dispatch.py", line 396, in test_duplicate_detected_across_state_resume
+  File "/tmp/tmp.TpPx3PbB1D/tests/test_dispatch.py", line 396, in test_duplicate_detected_across_state_resume
     self.assertEqual(reason_of(resumed.process([make_order()])),
 AssertionError: 'accepted' != 'duplicate'
 - accepted
@@ -77,7 +77,7 @@ AssertionError: 'accepted' != 'duplicate'
 FAIL: test_capacity_boundary_accepted (test_dispatch.FeederLimitTests.test_capacity_boundary_accepted)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/tmp.24Z56EZtxH/tests/test_dispatch.py", line 233, in test_capacity_boundary_accepted
+  File "/tmp/tmp.TpPx3PbB1D/tests/test_dispatch.py", line 233, in test_capacity_boundary_accepted
     self.assertEqual(result["summary"]["peak_utilization"], 1.0)
 AssertionError: 0.0 != 1.0
 
@@ -85,7 +85,7 @@ AssertionError: 0.0 != 1.0
 FAIL: test_capacity_exceeded (test_dispatch.FeederLimitTests.test_capacity_exceeded)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/tmp.24Z56EZtxH/tests/test_dispatch.py", line 228, in test_capacity_exceeded
+  File "/tmp/tmp.TpPx3PbB1D/tests/test_dispatch.py", line 228, in test_capacity_exceeded
     self.assertEqual(reason_of(result), "capacity_exceeded")
 AssertionError: 'accepted' != 'capacity_exceeded'
 - accepted
@@ -96,7 +96,7 @@ AssertionError: 'accepted' != 'capacity_exceeded'
 FAIL: test_curtailment_cap (test_dispatch.FeederLimitTests.test_curtailment_cap)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/tmp.24Z56EZtxH/tests/test_dispatch.py", line 286, in test_curtailment_cap
+  File "/tmp/tmp.TpPx3PbB1D/tests/test_dispatch.py", line 286, in test_curtailment_cap
     self.assertEqual(reason_of(result), "curtailment_cap")
 AssertionError: 'accepted' != 'curtailment_cap'
 - accepted
@@ -107,7 +107,7 @@ AssertionError: 'accepted' != 'curtailment_cap'
 FAIL: test_maintenance_window (test_dispatch.FeederLimitTests.test_maintenance_window)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/tmp.24Z56EZtxH/tests/test_dispatch.py", line 272, in test_maintenance_window
+  File "/tmp/tmp.TpPx3PbB1D/tests/test_dispatch.py", line 272, in test_maintenance_window
     self.assertEqual(reason_of(result), "maintenance_window")
 AssertionError: 'accepted' != 'maintenance_window'
 - accepted
@@ -118,7 +118,7 @@ AssertionError: 'accepted' != 'maintenance_window'
 FAIL: test_multi_feeder_totals (test_dispatch.FeederLimitTests.test_multi_feeder_totals)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/tmp.24Z56EZtxH/tests/test_dispatch.py", line 301, in test_multi_feeder_totals
+  File "/tmp/tmp.TpPx3PbB1D/tests/test_dispatch.py", line 301, in test_multi_feeder_totals
     self.assertAlmostEqual(result["summary"]["peak_utilization"], 0.5)
 AssertionError: 0.0 != 0.5 within 7 places (0.5 difference)
 
@@ -126,7 +126,7 @@ AssertionError: 0.0 != 0.5 within 7 places (0.5 difference)
 FAIL: test_ramp_exceeded (test_dispatch.FeederLimitTests.test_ramp_exceeded)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/tmp.24Z56EZtxH/tests/test_dispatch.py", line 243, in test_ramp_exceeded
+  File "/tmp/tmp.TpPx3PbB1D/tests/test_dispatch.py", line 243, in test_ramp_exceeded
     self.assertEqual(reason_of(result, 1), "ramp_exceeded")
 AssertionError: 'accepted' != 'ramp_exceeded'
 - accepted
@@ -137,7 +137,7 @@ AssertionError: 'accepted' != 'ramp_exceeded'
 FAIL: test_stale_order_after_resume (test_dispatch.FeederLimitTests.test_stale_order_after_resume)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/tmp.24Z56EZtxH/tests/test_dispatch.py", line 263, in test_stale_order_after_resume
+  File "/tmp/tmp.TpPx3PbB1D/tests/test_dispatch.py", line 263, in test_stale_order_after_resume
     self.assertEqual(reason_of(engine.process([stale])), "stale_order")
 AssertionError: 'accepted' != 'stale_order'
 - accepted
@@ -148,7 +148,7 @@ AssertionError: 'accepted' != 'stale_order'
 FAIL: test_duplicate_conflict_rejected (test_dispatch.ReplayAndStateTests.test_duplicate_conflict_rejected)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/tmp.24Z56EZtxH/tests/test_dispatch.py", line 187, in test_duplicate_conflict_rejected
+  File "/tmp/tmp.TpPx3PbB1D/tests/test_dispatch.py", line 187, in test_duplicate_conflict_rejected
     self.assertEqual(reason_of(result, 1), "duplicate_conflict")
 AssertionError: 'accepted' != 'duplicate_conflict'
 - accepted
@@ -159,7 +159,7 @@ AssertionError: 'accepted' != 'duplicate_conflict'
 FAIL: test_exact_duplicate_rejected (test_dispatch.ReplayAndStateTests.test_exact_duplicate_rejected)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/tmp.24Z56EZtxH/tests/test_dispatch.py", line 180, in test_exact_duplicate_rejected
+  File "/tmp/tmp.TpPx3PbB1D/tests/test_dispatch.py", line 180, in test_exact_duplicate_rejected
     self.assertEqual([d["reason"] for d in result["decisions"]],
 AssertionError: Lists differ: ['accepted', 'accepted'] != ['accepted', 'duplicate']
 
@@ -178,7 +178,7 @@ First differing element 1:
 FAIL: test_processing_order_is_deterministic (test_dispatch.ReplayAndStateTests.test_processing_order_is_deterministic)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/tmp.24Z56EZtxH/tests/test_dispatch.py", line 220, in test_processing_order_is_deterministic
+  File "/tmp/tmp.TpPx3PbB1D/tests/test_dispatch.py", line 220, in test_processing_order_is_deterministic
     self.assertEqual([d["order_id"] for d in result["decisions"]],
 AssertionError: Lists differ: ['ord-late', 'ord-1'] != ['ord-1', 'ord-late']
 
@@ -193,7 +193,7 @@ First differing element 0:
 FAIL: test_rejected_order_does_not_consume_nonce (test_dispatch.ReplayAndStateTests.test_rejected_order_does_not_consume_nonce)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/tmp.24Z56EZtxH/tests/test_dispatch.py", line 209, in test_rejected_order_does_not_consume_nonce
+  File "/tmp/tmp.TpPx3PbB1D/tests/test_dispatch.py", line 209, in test_rejected_order_does_not_consume_nonce
     self.assertEqual([d["reason"] for d in result["decisions"]],
 AssertionError: Lists differ: ['accepted', 'accepted'] != ['unauthorized_role', 'accepted']
 
@@ -208,7 +208,7 @@ First differing element 0:
 FAIL: test_replayed_nonce_rejected (test_dispatch.ReplayAndStateTests.test_replayed_nonce_rejected)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/tmp.24Z56EZtxH/tests/test_dispatch.py", line 193, in test_replayed_nonce_rejected
+  File "/tmp/tmp.TpPx3PbB1D/tests/test_dispatch.py", line 193, in test_replayed_nonce_rejected
     self.assertEqual(reason_of(result, 1), "replay_nonce")
 AssertionError: 'accepted' != 'replay_nonce'
 - accepted
@@ -219,7 +219,7 @@ AssertionError: 'accepted' != 'replay_nonce'
 FAIL: test_state_resume_blocks_replay_across_batches (test_dispatch.ReplayAndStateTests.test_state_resume_blocks_replay_across_batches)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/tmp.24Z56EZtxH/tests/test_dispatch.py", line 203, in test_state_resume_blocks_replay_across_batches
+  File "/tmp/tmp.TpPx3PbB1D/tests/test_dispatch.py", line 203, in test_state_resume_blocks_replay_across_batches
     self.assertEqual(reason_of(again), "replay_nonce")
 AssertionError: 'accepted' != 'replay_nonce'
 - accepted
@@ -230,7 +230,7 @@ AssertionError: 'accepted' != 'replay_nonce'
 FAIL: test_excess_precision_malformed (test_dispatch.ShapeAndWindowTests.test_excess_precision_malformed)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/tmp.24Z56EZtxH/tests/test_dispatch.py", line 132, in test_excess_precision_malformed
+  File "/tmp/tmp.TpPx3PbB1D/tests/test_dispatch.py", line 132, in test_excess_precision_malformed
     self.assertEqual(reason_of(result), "malformed")
 AssertionError: 'accepted' != 'malformed'
 - accepted
@@ -241,7 +241,7 @@ AssertionError: 'accepted' != 'malformed'
 FAIL: test_expired_order (test_dispatch.ShapeAndWindowTests.test_expired_order)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/tmp.24Z56EZtxH/tests/test_dispatch.py", line 157, in test_expired_order
+  File "/tmp/tmp.TpPx3PbB1D/tests/test_dispatch.py", line 157, in test_expired_order
     self.assertEqual(reason_of(process_orders([order], make_config())),
 AssertionError: 'accepted' != 'expired'
 - accepted
@@ -252,7 +252,7 @@ AssertionError: 'accepted' != 'expired'
 FAIL: test_extra_field_malformed (test_dispatch.ShapeAndWindowTests.test_extra_field_malformed)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/tmp.24Z56EZtxH/tests/test_dispatch.py", line 119, in test_extra_field_malformed
+  File "/tmp/tmp.TpPx3PbB1D/tests/test_dispatch.py", line 119, in test_extra_field_malformed
     self.assertEqual(reason_of(process_orders([order], make_config())),
 AssertionError: 'accepted' != 'malformed'
 - accepted
@@ -263,7 +263,7 @@ AssertionError: 'accepted' != 'malformed'
 FAIL: test_float_setpoint_malformed (test_dispatch.ShapeAndWindowTests.test_float_setpoint_malformed)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/tmp.24Z56EZtxH/tests/test_dispatch.py", line 128, in test_float_setpoint_malformed
+  File "/tmp/tmp.TpPx3PbB1D/tests/test_dispatch.py", line 128, in test_float_setpoint_malformed
     self.assertEqual(reason_of(result), "malformed")
 AssertionError: 'accepted' != 'malformed'
 - accepted
@@ -274,7 +274,7 @@ AssertionError: 'accepted' != 'malformed'
 FAIL: test_inverted_window_malformed (test_dispatch.ShapeAndWindowTests.test_inverted_window_malformed)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/tmp.24Z56EZtxH/tests/test_dispatch.py", line 146, in test_inverted_window_malformed
+  File "/tmp/tmp.TpPx3PbB1D/tests/test_dispatch.py", line 146, in test_inverted_window_malformed
     self.assertEqual(reason_of(result), "malformed")
 AssertionError: 'accepted' != 'malformed'
 - accepted
@@ -285,7 +285,7 @@ AssertionError: 'accepted' != 'malformed'
 FAIL: test_issued_early (test_dispatch.ShapeAndWindowTests.test_issued_early)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/tmp.24Z56EZtxH/tests/test_dispatch.py", line 168, in test_issued_early
+  File "/tmp/tmp.TpPx3PbB1D/tests/test_dispatch.py", line 168, in test_issued_early
     self.assertEqual(reason_of(result), "issued_early")
 AssertionError: 'accepted' != 'issued_early'
 - accepted
@@ -296,7 +296,7 @@ AssertionError: 'accepted' != 'issued_early'
 FAIL: test_issued_late (test_dispatch.ShapeAndWindowTests.test_issued_late)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/tmp.24Z56EZtxH/tests/test_dispatch.py", line 163, in test_issued_late
+  File "/tmp/tmp.TpPx3PbB1D/tests/test_dispatch.py", line 163, in test_issued_late
     self.assertEqual(reason_of(result), "issued_late")
 AssertionError: 'accepted' != 'issued_late'
 - accepted
@@ -307,7 +307,7 @@ AssertionError: 'accepted' != 'issued_late'
 FAIL: test_missing_field_malformed (test_dispatch.ShapeAndWindowTests.test_missing_field_malformed)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/tmp.24Z56EZtxH/tests/test_dispatch.py", line 113, in test_missing_field_malformed
+  File "/tmp/tmp.TpPx3PbB1D/tests/test_dispatch.py", line 113, in test_missing_field_malformed
     self.assertEqual(reason_of(process_orders([order], make_config())),
 AssertionError: 'accepted' != 'malformed'
 - accepted
@@ -318,7 +318,7 @@ AssertionError: 'accepted' != 'malformed'
 FAIL: test_naive_timestamp_malformed (test_dispatch.ShapeAndWindowTests.test_naive_timestamp_malformed)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/tmp.24Z56EZtxH/tests/test_dispatch.py", line 141, in test_naive_timestamp_malformed
+  File "/tmp/tmp.TpPx3PbB1D/tests/test_dispatch.py", line 141, in test_naive_timestamp_malformed
     self.assertEqual(reason_of(result), "malformed")
 AssertionError: 'accepted' != 'malformed'
 - accepted
@@ -329,7 +329,7 @@ AssertionError: 'accepted' != 'malformed'
 FAIL: test_negative_setpoint_malformed (test_dispatch.ShapeAndWindowTests.test_negative_setpoint_malformed)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/tmp.24Z56EZtxH/tests/test_dispatch.py", line 136, in test_negative_setpoint_malformed
+  File "/tmp/tmp.TpPx3PbB1D/tests/test_dispatch.py", line 136, in test_negative_setpoint_malformed
     self.assertEqual(reason_of(result), "malformed")
 AssertionError: 'accepted' != 'malformed'
 - accepted
@@ -340,7 +340,7 @@ AssertionError: 'accepted' != 'malformed'
 FAIL: test_short_nonce_malformed (test_dispatch.ShapeAndWindowTests.test_short_nonce_malformed)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/tmp.24Z56EZtxH/tests/test_dispatch.py", line 124, in test_short_nonce_malformed
+  File "/tmp/tmp.TpPx3PbB1D/tests/test_dispatch.py", line 124, in test_short_nonce_malformed
     self.assertEqual(reason_of(result), "malformed")
 AssertionError: 'accepted' != 'malformed'
 - accepted
@@ -351,7 +351,7 @@ AssertionError: 'accepted' != 'malformed'
 FAIL: test_window_too_long (test_dispatch.ShapeAndWindowTests.test_window_too_long)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/tmp.24Z56EZtxH/tests/test_dispatch.py", line 151, in test_window_too_long
+  File "/tmp/tmp.TpPx3PbB1D/tests/test_dispatch.py", line 151, in test_window_too_long
     self.assertEqual(reason_of(result), "window_too_long")
 AssertionError: 'accepted' != 'window_too_long'
 - accepted
@@ -362,7 +362,7 @@ AssertionError: 'accepted' != 'window_too_long'
 FAIL: test_canonical_normalizes_mw_and_offset (test_dispatch.SignatureAndIdentityTests.test_canonical_normalizes_mw_and_offset)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/tmp.24Z56EZtxH/tests/test_dispatch.py", line 100, in test_canonical_normalizes_mw_and_offset
+  File "/tmp/tmp.TpPx3PbB1D/tests/test_dispatch.py", line 100, in test_canonical_normalizes_mw_and_offset
     self.assertEqual(canonical_payload(plain), canonical_payload(shifted))
 AssertionError: 'F01|2027-01-01T00:59:00Z|key-a|nonce-0001|operator-jane-4[62 chars]:00Z' != 'F01|2027-01-01T02:59:00+02:00|key-a|nonce-0001|operator-j[79 chars]2:00'
 - F01|2027-01-01T00:59:00Z|key-a|nonce-0001|operator-jane-42|dispatcher|ord-1|100.5|2027-01-01T01:00:00Z|2027-01-01T02:00:00Z
@@ -375,7 +375,7 @@ AssertionError: 'F01|2027-01-01T00:59:00Z|key-a|nonce-0001|operator-jane-4[62 ch
 FAIL: test_retired_key_rejected (test_dispatch.SignatureAndIdentityTests.test_retired_key_rejected)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/tmp.24Z56EZtxH/tests/test_dispatch.py", line 80, in test_retired_key_rejected
+  File "/tmp/tmp.TpPx3PbB1D/tests/test_dispatch.py", line 80, in test_retired_key_rejected
     self.assertEqual(reason_of(result), "retired_key")
 AssertionError: 'accepted' != 'retired_key'
 - accepted
@@ -386,7 +386,7 @@ AssertionError: 'accepted' != 'retired_key'
 FAIL: test_signature_depends_on_key_material (test_dispatch.SignatureAndIdentityTests.test_signature_depends_on_key_material)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/tmp.24Z56EZtxH/tests/test_dispatch.py", line 105, in test_signature_depends_on_key_material
+  File "/tmp/tmp.TpPx3PbB1D/tests/test_dispatch.py", line 105, in test_signature_depends_on_key_material
     self.assertNotEqual(sign_order(order, MATERIAL),
 AssertionError: 'a895cdb179c017351dd775ee9132ef8b1069777a5471ac63416b0f926892e863' == 'a895cdb179c017351dd775ee9132ef8b1069777a5471ac63416b0f926892e863'
 
@@ -394,7 +394,7 @@ AssertionError: 'a895cdb179c017351dd775ee9132ef8b1069777a5471ac63416b0f926892e86
 FAIL: test_tampered_setpoint_rejected (test_dispatch.SignatureAndIdentityTests.test_tampered_setpoint_rejected)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/tmp.24Z56EZtxH/tests/test_dispatch.py", line 65, in test_tampered_setpoint_rejected
+  File "/tmp/tmp.TpPx3PbB1D/tests/test_dispatch.py", line 65, in test_tampered_setpoint_rejected
     self.assertEqual(reason_of(result), "bad_signature")
 AssertionError: 'accepted' != 'bad_signature'
 - accepted
@@ -405,7 +405,7 @@ AssertionError: 'accepted' != 'bad_signature'
 FAIL: test_unknown_feeder_rejected (test_dispatch.SignatureAndIdentityTests.test_unknown_feeder_rejected)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/tmp.24Z56EZtxH/tests/test_dispatch.py", line 92, in test_unknown_feeder_rejected
+  File "/tmp/tmp.TpPx3PbB1D/tests/test_dispatch.py", line 92, in test_unknown_feeder_rejected
     self.assertEqual(reason_of(result), "unknown_feeder")
 AssertionError: 'accepted' != 'unknown_feeder'
 - accepted
@@ -416,7 +416,7 @@ AssertionError: 'accepted' != 'unknown_feeder'
 FAIL: test_unknown_key_rejected (test_dispatch.SignatureAndIdentityTests.test_unknown_key_rejected)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/tmp.24Z56EZtxH/tests/test_dispatch.py", line 74, in test_unknown_key_rejected
+  File "/tmp/tmp.TpPx3PbB1D/tests/test_dispatch.py", line 74, in test_unknown_key_rejected
     self.assertEqual(reason_of(result), "unknown_key")
 AssertionError: 'accepted' != 'unknown_key'
 - accepted
@@ -427,7 +427,7 @@ AssertionError: 'accepted' != 'unknown_key'
 FAIL: test_valid_order_accepted (test_dispatch.SignatureAndIdentityTests.test_valid_order_accepted)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/tmp.24Z56EZtxH/tests/test_dispatch.py", line 59, in test_valid_order_accepted
+  File "/tmp/tmp.TpPx3PbB1D/tests/test_dispatch.py", line 59, in test_valid_order_accepted
     self.assertAlmostEqual(result["summary"]["peak_utilization"], 0.333333)
 AssertionError: 0.0 != 0.333333 within 7 places (0.333333 difference)
 
@@ -435,7 +435,7 @@ AssertionError: 0.0 != 0.333333 within 7 places (0.333333 difference)
 FAIL: test_viewer_role_rejected (test_dispatch.SignatureAndIdentityTests.test_viewer_role_rejected)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/tmp.24Z56EZtxH/tests/test_dispatch.py", line 84, in test_viewer_role_rejected
+  File "/tmp/tmp.TpPx3PbB1D/tests/test_dispatch.py", line 84, in test_viewer_role_rejected
     self.assertEqual(reason_of(result), "unauthorized_role")
 AssertionError: 'accepted' != 'unauthorized_role'
 - accepted
@@ -446,7 +446,7 @@ AssertionError: 'accepted' != 'unauthorized_role'
 FAIL: test_wrong_key_material_rejected (test_dispatch.SignatureAndIdentityTests.test_wrong_key_material_rejected)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/tmp.24Z56EZtxH/tests/test_dispatch.py", line 70, in test_wrong_key_material_rejected
+  File "/tmp/tmp.TpPx3PbB1D/tests/test_dispatch.py", line 70, in test_wrong_key_material_rejected
     self.assertEqual(reason_of(result), "bad_signature")
 AssertionError: 'accepted' != 'bad_signature'
 - accepted
@@ -457,7 +457,7 @@ AssertionError: 'accepted' != 'bad_signature'
 FAIL: test_derating_cap (test_dispatch.TopologyAndKeyLifetimeTests.test_derating_cap)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/tmp.24Z56EZtxH/tests/test_dispatch.py", line 436, in test_derating_cap
+  File "/tmp/tmp.TpPx3PbB1D/tests/test_dispatch.py", line 436, in test_derating_cap
     self.assertEqual(reason_of(result), "derating_cap")
 AssertionError: 'accepted' != 'derating_cap'
 - accepted
@@ -468,7 +468,7 @@ AssertionError: 'accepted' != 'derating_cap'
 FAIL: test_group_cap_counts_other_feeders (test_dispatch.TopologyAndKeyLifetimeTests.test_group_cap_counts_other_feeders)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/tmp.24Z56EZtxH/tests/test_dispatch.py", line 408, in test_group_cap_counts_other_feeders
+  File "/tmp/tmp.TpPx3PbB1D/tests/test_dispatch.py", line 408, in test_group_cap_counts_other_feeders
     self.assertEqual(reason_of(result, 1), "group_cap_exceeded")
 AssertionError: 'accepted' != 'group_cap_exceeded'
 - accepted
@@ -479,7 +479,7 @@ AssertionError: 'accepted' != 'group_cap_exceeded'
 FAIL: test_key_expired_after_not_after (test_dispatch.TopologyAndKeyLifetimeTests.test_key_expired_after_not_after)
 ----------------------------------------------------------------------
 Traceback (most recent call last):
-  File "/tmp/tmp.24Z56EZtxH/tests/test_dispatch.py", line 457, in test_key_expired_after_not_after
+  File "/tmp/tmp.TpPx3PbB1D/tests/test_dispatch.py", line 457, in test_key_expired_after_not_after
     self.assertEqual(reason_of(result), "key_expired")
 AssertionError: 'accepted' != 'key_expired'
 - accepted
@@ -487,7 +487,7 @@ AssertionError: 'accepted' != 'key_expired'
 
 
 ----------------------------------------------------------------------
-Ran 64 tests in 0.136s
+Ran 64 tests in 0.144s
 
 FAILED (failures=44)
-nop exit=1 expected=fail elapsed_s=0.247
+nop exit=1 expected=fail elapsed_s=0.259
