@@ -1,0 +1,14 @@
+{
+  "accepted": 1,
+  "feeder_final_mw": {
+    "F01": "100.000"
+  },
+  "reasons": [
+    "accepted",
+    "unauthorized_role",
+    "bad_signature",
+    "retired_key"
+  ],
+  "rejected": 3,
+  "total_final_mw": "100.000"
+}

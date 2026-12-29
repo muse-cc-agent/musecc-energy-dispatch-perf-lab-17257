@@ -1,0 +1,6 @@
+audit_redaction_omitted rejected=true exit=1 tests=47 failures=2 elapsed_s=0.108
+capacity_limit_omitted rejected=true exit=1 tests=47 failures=1 elapsed_s=0.107
+ramp_limit_omitted rejected=true exit=1 tests=47 failures=1 elapsed_s=0.110
+replay_state_omitted rejected=true exit=1 tests=47 failures=2 elapsed_s=0.109
+signature_check_omitted rejected=true exit=1 tests=47 failures=3 elapsed_s=0.109
+controls=5 all_rejected=true

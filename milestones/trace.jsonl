@@ -1,0 +1,4 @@
+{"checkpoint": "m1", "input_tokens": 1207, "milestone_id": "M1", "orders": 4, "output_tokens": 44, "timestamp": "2026-12-29T06:54:42Z", "wait_ms": 0.335}
+{"checkpoint": "m2", "input_tokens": 1207, "milestone_id": "M2", "orders": 4, "output_tokens": 43, "timestamp": "2026-12-29T06:54:42Z", "wait_ms": 0.398}
+{"checkpoint": "m3", "input_tokens": 1207, "milestone_id": "M3", "orders": 4, "output_tokens": 45, "timestamp": "2026-12-29T06:54:42Z", "wait_ms": 0.375}
+{"checkpoint": "m4", "input_tokens": 1207, "milestone_id": "M4", "orders": 3, "output_tokens": 43, "timestamp": "2026-12-29T06:54:42Z", "wait_ms": 0.769}

@@ -1,0 +1,32 @@
+{
+  "allowed_roles": [
+    "dispatcher",
+    "admin"
+  ],
+  "curtailment_cap_mw": "250.000",
+  "feeders": {
+    "F01": {
+      "capacity_mw": "300.000",
+      "ramp_mw_per_min": "10.000"
+    },
+    "F02": {
+      "capacity_mw": "120.000",
+      "ramp_mw_per_min": "5.000"
+    }
+  },
+  "keys": {
+    "key-a": "checkpoint-material-17257",
+    "key-old": {
+      "material": "retired-material",
+      "status": "retired"
+    }
+  },
+  "maintenance": [
+    {
+      "end": "2027-01-01T01:30:00Z",
+      "feeder_id": "F02",
+      "start": "2027-01-01T00:30:00Z"
+    }
+  ],
+  "now": "2027-01-01T00:00:00Z"
+}

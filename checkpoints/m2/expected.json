@@ -1,0 +1,14 @@
+{
+  "accepted": 1,
+  "feeder_final_mw": {
+    "F01": "100.000"
+  },
+  "reasons": [
+    "accepted",
+    "duplicate",
+    "duplicate_conflict",
+    "replay_nonce"
+  ],
+  "rejected": 3,
+  "total_final_mw": "100.000"
+}

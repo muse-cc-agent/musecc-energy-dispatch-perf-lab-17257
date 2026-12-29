@@ -1,0 +1,5 @@
+scanned_files=51
+runtime_dependencies=0
+copyleft_dependencies=0
+project_license=MIT
+findings=0

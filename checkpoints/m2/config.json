@@ -1,0 +1,24 @@
+{
+  "allowed_roles": [
+    "dispatcher",
+    "admin"
+  ],
+  "feeders": {
+    "F01": {
+      "capacity_mw": "300.000",
+      "ramp_mw_per_min": "10.000"
+    },
+    "F02": {
+      "capacity_mw": "120.000",
+      "ramp_mw_per_min": "5.000"
+    }
+  },
+  "keys": {
+    "key-a": "checkpoint-material-17257",
+    "key-old": {
+      "material": "retired-material",
+      "status": "retired"
+    }
+  },
+  "now": "2027-01-01T00:00:00Z"
+}

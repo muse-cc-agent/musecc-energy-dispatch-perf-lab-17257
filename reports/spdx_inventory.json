@@ -1,0 +1,13 @@
+{
+  "base_image": {
+    "name": "python:3.12.7-slim-bookworm",
+    "spdx": "PSF-2.0"
+  },
+  "copyleft_dependencies": [],
+  "project_license": "MIT",
+  "runtime_dependencies": [],
+  "standard_library": {
+    "name": "Python 3.12 standard library",
+    "spdx": "PSF-2.0"
+  }
+}
