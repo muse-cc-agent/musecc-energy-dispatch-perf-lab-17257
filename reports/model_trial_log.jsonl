@@ -1,4 +1,4 @@
-{"attempt": "baseline_stub", "elapsed_s": 0.233, "exit_code": 1, "failures": 44, "isolated_workspace": true, "started_utc": "2026-12-29T07:08:37Z", "tests_ran": 64, "wall_s": 0.235}
-{"attempt": "partial_signature_omitted", "elapsed_s": 0.852, "exit_code": 1, "failures": 3, "isolated_workspace": true, "started_utc": "2026-12-29T07:08:37Z", "tests_ran": 64, "wall_s": 0.854}
-{"attempt": "reference", "elapsed_s": 0.857, "exit_code": 0, "failures": 0, "isolated_workspace": true, "started_utc": "2026-12-29T07:08:38Z", "tests_ran": 64, "wall_s": 0.859}
-{"attempt": "alt_impl", "elapsed_s": 0.841, "exit_code": 0, "failures": 0, "isolated_workspace": true, "started_utc": "2026-12-29T07:08:39Z", "tests_ran": 64, "wall_s": 0.844}
+{"attempt": "baseline_stub", "elapsed_s": 0.255, "exit_code": 1, "failures": 44, "isolated_workspace": true, "started_utc": "2026-12-29T07:10:07Z", "tests_ran": 64, "wall_s": 0.257}
+{"attempt": "partial_signature_omitted", "elapsed_s": 0.86, "exit_code": 1, "failures": 3, "isolated_workspace": true, "started_utc": "2026-12-29T07:10:07Z", "tests_ran": 64, "wall_s": 0.862}
+{"attempt": "reference", "elapsed_s": 0.91, "exit_code": 0, "failures": 0, "isolated_workspace": true, "started_utc": "2026-12-29T07:10:08Z", "tests_ran": 64, "wall_s": 0.913}
+{"attempt": "alt_impl", "elapsed_s": 0.833, "exit_code": 0, "failures": 0, "isolated_workspace": true, "started_utc": "2026-12-29T07:10:09Z", "tests_ran": 64, "wall_s": 0.835}

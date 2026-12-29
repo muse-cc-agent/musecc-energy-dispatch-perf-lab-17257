@@ -29,7 +29,13 @@ Clone the repository, then run the verification entrypoint. It runs
 the suite against the baseline, the reference patch, and the
 alternative patch, then negative controls, milestone replay, the
 isolated model trial, the compliance scan, and mutation testing,
-and finally rebuilds and checks reports/SHA256SUMS.
+and finally rebuilds and checks reports/SHA256SUMS. Unified diffs
+are applied by a pure Python applier in reports/_harness.py and
+the manifest is rebuilt by walking the tree, so verification needs
+no version control or diff binaries and runs in a bare
+python:3.12-slim container. Each milestone in milestones/DAG.json
+names its replay directory explicitly as checkpoint_dir
+checkpoints/m1 through checkpoints/m4 at the repository root.
 
 ```bash
 bash scripts/verify_task.sh

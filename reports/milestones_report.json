@@ -21,7 +21,7 @@
       "matched": true,
       "milestone_id": "M1",
       "orders": 4,
-      "wait_ms": 0.434
+      "wait_ms": 0.413
     },
     {
       "actual": {
@@ -43,7 +43,7 @@
       "matched": true,
       "milestone_id": "M2",
       "orders": 4,
-      "wait_ms": 0.383
+      "wait_ms": 0.379
     },
     {
       "actual": {
@@ -65,7 +65,7 @@
       "matched": true,
       "milestone_id": "M3",
       "orders": 4,
-      "wait_ms": 0.365
+      "wait_ms": 0.366
     },
     {
       "actual": {
@@ -87,7 +87,7 @@
       "matched": true,
       "milestone_id": "M4",
       "orders": 3,
-      "wait_ms": 0.243
+      "wait_ms": 0.224
     }
   ]
 }
