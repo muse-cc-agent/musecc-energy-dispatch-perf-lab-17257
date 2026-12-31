@@ -3,7 +3,7 @@
 - Static AST Reachability: {'pkg': 'gridguard', 'entries': ['bench', 'checkpoint', 'config', 'engine', 'http_service', 'serialization', 'service', 'state'], 'total_modules': 26, 'reachable_count': 26, 'orphans': []}
 - Exact Duplicate Code/SQL Files: 0
 - Compose Services: ['db', 'cache', 'api', 'solve', 'verify'] (valid=True, drivers_match=True)
-- Patch Divergence (`reference.patch` vs `alt_impl.patch`): SequenceMatcher = 0.334
+- Patch Divergence (`reference.patch` vs `alt_impl.patch`): SequenceMatcher = 0.198
 - Solve Container Isolation: True
 
 ## NOP (Untouched Starter)
@@ -22,7 +22,7 @@ AssertionError: 'accepted' != 'bad_signature'
 
 
 ----------------------------------------------------------------------
-Ran 74 tests in 1.637s
+Ran 74 tests in 2.878s
 
 FAILED (failures=41, errors=1)
 
@@ -34,7 +34,7 @@ FAILED (failures=41, errors=1)
 10
 - live_redis_proof:
 9
-total_commands_processed:109
+total_commands_processed:108
 keyspace_hits:16
 keyspace_misses:0
 - tail:
@@ -49,7 +49,7 @@ INFO dispatch accepted=1 cached=1 stored=1 total=1
 ok
 
 ----------------------------------------------------------------------
-Ran 74 tests in 4.801s
+Ran 74 tests in 6.615s
 
 OK
 
@@ -68,6 +68,6 @@ INFO dispatch accepted=1 cached=1 stored=1 total=1
 ok
 
 ----------------------------------------------------------------------
-Ran 74 tests in 4.414s
+Ran 74 tests in 3.378s
 
 OK

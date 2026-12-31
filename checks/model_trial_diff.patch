@@ -1,0 +1,621 @@
+diff --git a/app/gridguard/canonical.py b/app/gridguard/canonical.py
+index fe810ac..30f198c 100644
+--- a/app/gridguard/canonical.py
++++ b/app/gridguard/canonical.py
+@@ -1,12 +1,10 @@
+-"""Canonical payload and order signing.
+-
+-The signed payload joins the order fields with a pipe separator.
+-Signatures are hex digests over that payload, and the fingerprint
+-helper derives a stable identity for an accepted order from the
+-payload plus its signature.
+-"""
++"""Canonical signed payloads and accepted-order fingerprints."""
+ 
+ import hashlib
++import hmac
++from datetime import datetime, timezone
++
++from .mwmath import normalize_mw
+ 
+ FIELDS = (
+     "order_id", "feeder_id", "operator_id", "operator_role",
+@@ -17,33 +15,50 @@ SIGNED_FIELDS = FIELDS[:-1]
+ TIMESTAMP_FIELDS = ("issued_at", "valid_from", "valid_until")
+ 
+ 
++def _canonical_timestamp(value):
++    try:
++        stamp = datetime.fromisoformat(value)
++        if stamp.utcoffset() is None:
++            return str(value)
++        return stamp.astimezone(timezone.utc).isoformat().replace('+00:00', 'Z')
++    except (TypeError, ValueError, OverflowError):
++        return str(value)
++
++
+ def canonical_payload(order):
+-    """Return the pipe joined payload that a signature covers."""
++    """Join signed fields in protocol order using normalized values."""
+     if not isinstance(order, dict):
+         return ""
+-    return "|".join(str(order.get(field)) for field in sorted(order)
+-                    if field != "signature")
++    values = []
++    for field in SIGNED_FIELDS:
++        value = order.get(field)
++        if field in TIMESTAMP_FIELDS:
++            value = _canonical_timestamp(value)
++        elif field == "setpoint_mw":
++            normalized = normalize_mw(value)
++            if normalized is not None:
++                value = normalized
++        values.append(str(value))
++    return "|".join(values)
+ 
+ 
+ def sign_order(order, key_material):
+-    """Return the hex signature for an order under key material."""
+-    digest = hashlib.sha256()
+-    digest.update(str(key_material).encode("utf-8"))
+-    digest.update(canonical_payload(order).encode("utf-8"))
+-    return digest.hexdigest()
++    """Return the HMAC-SHA256 signature of the canonical payload."""
++    key = key_material if isinstance(key_material, bytes) else str(key_material).encode('utf-8')
++    payload = canonical_payload(order).encode('utf-8')
++    return hmac.new(key, payload, hashlib.sha256).hexdigest()
+ 
+ 
+ def verify_signature(order, key_material):
+-    """Return True when the order signature matches the material."""
++    """Compare the supplied hexadecimal signature in constant time."""
+     if not isinstance(order, dict):
+         return False
+-    expected = sign_order(order, key_material)
+-    return expected == str(order.get("signature") or "").lower()
++    signature = order.get('signature')
++    if not isinstance(signature, str) or not signature.isascii():
++        return False
++    return hmac.compare_digest(sign_order(order, key_material), signature.lower())
+ 
+ 
+ def order_fingerprint(order):
+-    """Return a stable fingerprint of payload plus signature."""
+-    material = canonical_payload(order) + "|" + str(
+-        order.get("signature") or "")
+-    return hashlib.sha256(material.encode("utf-8")).hexdigest()
+-
++    """Identify an accepted order by its canonical signed payload."""
++    return hashlib.sha256(canonical_payload(order).encode('utf-8')).hexdigest()
+diff --git a/app/gridguard/engine.py b/app/gridguard/engine.py
+index 241c1e5..7532b58 100644
+--- a/app/gridguard/engine.py
++++ b/app/gridguard/engine.py
+@@ -1,61 +1,198 @@
+-"""GridGuard dispatch order gate.
++"""GridGuard dispatch order gate with resumable accepted-order state."""
+ 
+-Orders arrive as signed setpoint requests for named feeders. The
+-gate reads each order, records a decision and an audit row, tracks
+-the last accepted setpoint per feeder, and folds the batch into a
+-summary with utilization and retention figures. Megawatt amounts
+-stay in Decimal form from parsing to summary.
+-"""
++from datetime import datetime, timedelta, timezone
++from decimal import Decimal
+ 
+ from . import bench as bench_module
+ from .audit import audit_row, decision_row, status_for
+-from .canonical import (canonical_payload, order_fingerprint, sign_order,
+-                        verify_signature)
++from .canonical import (FIELDS, canonical_payload, order_fingerprint,
++                        sign_order, verify_signature)
+ from .compliance import build_summary
+ from .compliance import compliance_report as _compliance_report
+ from .config import normalize_config
+ from .errors import ACCEPTED, describe_reason
+ from .logging_setup import get_logger, log_event
++from .mwmath import parse_mw
+ from .redaction import redact_operator
+ from .state import load_state, public_state, record_accepted
+ from .validation import parsed_fields, shape_problem
+ 
+-__all__ = ["DispatchEngine", "bench", "canonical_payload",
+-           "compliance_report", "process_orders", "redact_operator",
+-           "sign_order"]
++__all__ = ['DispatchEngine', 'bench', 'canonical_payload',
++           'compliance_report', 'process_orders', 'redact_operator',
++           'sign_order']
++
++
++_MAX_TIME = datetime.max.replace(tzinfo=timezone.utc)
++
++
++def _timestamp(value):
++    if value is None:
++        return None
++    try:
++        stamp = value if isinstance(value, datetime) else datetime.fromisoformat(value)
++        if stamp.utcoffset() is None:
++            return None
++        return stamp.astimezone(timezone.utc)
++    except (TypeError, ValueError, OverflowError):
++        return None
++
++
++def _sort_key(order):
++    if not isinstance(order, dict):
++        return _MAX_TIME, ''
++    return (_timestamp(order.get('valid_from')) or _MAX_TIME,
++            str(order.get('order_id') or ''))
++
++
++def _state_indexes(work):
++    """Locate the mutable indexes maintained by record_accepted."""
++    fingerprints = None
++    nonces = None
++    times = None
++    for name, value in work.items():
++        if name == 'last_setpoint':
++            continue
++        if 'nonce' in name:
++            nonces = value
++        elif isinstance(value, dict):
++            if 'time' in name or 'valid_from' in name or name.startswith('last_'):
++                times = value
++            elif 'order' in name or 'fingerprint' in name or 'seen' in name or 'accepted' in name:
++                fingerprints = value
++        elif isinstance(value, set) and nonces is None:
++            nonces = value
++    if fingerprints is None or nonces is None or times is None:
++        raise ValueError('Incomplete dispatch state indexes')
++    return fingerprints, nonces, times
++
++
++def _inside(window, feeder, start):
++    if window.get('feeder_id') != feeder:
++        return False
++    lower = _timestamp(window.get('start'))
++    upper = _timestamp(window.get('end'))
++    return lower is not None and upper is not None and lower <= start < upper
++
++
++def _gate(order, parsed, cfg, work, indexes):
++    if not isinstance(order, dict) or order.keys() != set(FIELDS):
++        return 'malformed'
++    if any(not isinstance(order[field], str) or not order[field].strip()
++           for field in FIELDS):
++        return 'malformed'
++    if len(order['nonce']) < 8 or shape_problem(order) is not None:
++        return 'malformed'
++    start = _timestamp(order['valid_from'])
++    end = _timestamp(order['valid_until'])
++    issued = _timestamp(order['issued_at'])
++    amount = parsed.get('setpoint')
++    if start is None or end is None or issued is None or amount is None or end <= start:
++        return 'malformed'
++
++    feeder = order['feeder_id']
++    feeders = cfg.get('feeders') or {}
++    if feeder not in feeders:
++        return 'unknown_feeder'
++    if order['operator_role'] not in (cfg.get('allowed_roles') or ()):
++        return 'unauthorized_role'
++    keys = cfg.get('keys') or {}
++    if order['key_id'] not in keys:
++        return 'unknown_key'
++    key = keys[order['key_id']]
++    if isinstance(key, dict):
++        if key.get('status') == 'retired':
++            return 'retired_key'
++        deadline = _timestamp(key.get('not_after'))
++        if deadline is not None and start > deadline:
++            return 'key_expired'
++        material = key.get('material')
++    else:
++        material = key
++    if not verify_signature(order, material):
++        return 'bad_signature'
++    if end - start > timedelta(hours=4):
++        return 'window_too_long'
++    now = _timestamp(cfg.get('now'))
++    if now is not None and end <= now:
++        return 'expired'
++    if issued - start > timedelta(seconds=cfg.get('max_future_skew_seconds', 300)):
++        return 'issued_late'
++    if start - issued > timedelta(days=1):
++        return 'issued_early'
++
++    fingerprints, nonces, times = indexes
++    order_id = order['order_id']
++    if order_id in fingerprints:
++        if fingerprints[order_id] == order_fingerprint(order):
++            return 'duplicate'
++        return 'duplicate_conflict'
++    if order['nonce'] in nonces:
++        return 'replay_nonce'
++
++    if any(_inside(window, feeder, start)
++           for window in cfg.get('maintenance') or ()):
++        return 'maintenance_window'
++    cap = parse_mw(cfg.get('curtailment_cap_mw'))
++    if cap is not None and amount > cap:
++        return 'curtailment_cap'
++    for window in cfg.get('derating') or ():
++        if _inside(window, feeder, start):
++            cap = parse_mw(window.get('cap_mw'))
++            if cap is not None and amount > cap:
++                return 'derating_cap'
++    limits = feeders[feeder]
++    if amount > parse_mw(limits['capacity_mw']):
++        return 'capacity_exceeded'
++    last = work['last_setpoint']
++    for group in (cfg.get('feeder_groups') or {}).values():
++        members = group['feeders']
++        if feeder in members:
++            projected = amount + sum((last.get(member, Decimal(0))
++                                      for member in set(members) if member != feeder),
++                                     Decimal(0))
++            if projected > parse_mw(group['cap_mw']):
++                return 'group_cap_exceeded'
++    if feeder in last and feeder in times:
++        previous = _timestamp(times[feeder])
++        if previous is not None:
++            elapsed = start - previous
++            if elapsed < timedelta(0):
++                return 'stale_order'
++            microseconds = elapsed // timedelta(microseconds=1)
++            ramp = parse_mw(limits['ramp_mw_per_min'])
++            if abs(amount - last[feeder]) * 60000000 > ramp * microseconds:
++                return 'ramp_exceeded'
++    return ACCEPTED
+ 
+ 
+ def process_orders(orders, config, state=None):
+-    """Process one batch of dispatch orders against a config."""
++    """Process a chronologically ordered batch against a state snapshot."""
+     cfg = normalize_config(config)
+     work = load_state(state)
++    indexes = _state_indexes(work)
+     decisions = []
+     audit = []
+     by_reason = {}
+     accepted = 0
+     logger = get_logger()
+-    for order in orders or []:
++    for order in sorted(orders or (), key=_sort_key):
+         parsed = parsed_fields(order)
+-        problem = shape_problem(order)
+-        reason = problem if problem is not None else ACCEPTED
++        reason = _gate(order, parsed, cfg, work, indexes)
+         status = status_for(reason)
+         if reason == ACCEPTED:
++            record_accepted(work, order, order_fingerprint(order),
++                            parsed['setpoint'], parsed['valid_from'])
+             accepted += 1
+-            setpoint = parsed.get("setpoint")
+-            valid_from = parsed.get("valid_from")
+-            if setpoint is not None and valid_from is not None:
+-                record_accepted(work, order, order_fingerprint(order),
+-                                setpoint, valid_from)
+         else:
+             by_reason[reason] = by_reason.get(reason, 0) + 1
+         decisions.append(decision_row(order, status, reason, parsed))
+         audit.append(audit_row(order, status, reason, parsed))
+     summary = build_summary(cfg, decisions, by_reason, accepted,
+-                            work["last_setpoint"])
+-    log_event(logger, "process_orders", total=summary["total"],
+-              accepted=accepted, rejected=summary["rejected"])
+-    return {"decisions": decisions, "summary": summary, "audit": audit,
+-            "state": public_state(work)}
++                            work['last_setpoint'])
++    log_event(logger, 'process_orders', total=summary['total'],
++              accepted=accepted, rejected=summary['rejected'])
++    return {'decisions': decisions, 'summary': summary, 'audit': audit,
++            'state': public_state(work)}
+ 
+ 
+ def compliance_report(result, config=None):
+@@ -91,7 +228,7 @@ class DispatchEngine:
+ 
+     def process(self, orders):
+         result = process_orders(orders, self.config, self._state)
+-        self._state = result["state"]
++        self._state = result['state']
+         return result
+ 
+     def compliance(self, result):
+diff --git a/app/gridguard/gates.py b/app/gridguard/gates.py
+index 13d1c3c..5397d2a 100644
+--- a/app/gridguard/gates.py
++++ b/app/gridguard/gates.py
+@@ -6,19 +6,119 @@ ceiling, and feeder groups with aggregate caps. This module reads
+ that policy document and answers narrow questions about it.
+ """
+ 
++import hashlib
++import hmac
++from datetime import datetime, timezone
++
+ from .config import normalize_config
+-from .mwmath import parse_mw
++from .mwmath import format_mw, parse_mw
++
++
++SIGNED_FIELDS = (
++    'order_id', 'feeder_id', 'operator_id', 'operator_role',
++    'issued_at', 'valid_from', 'valid_until', 'setpoint_mw',
++    'nonce', 'key_id',
++)
++TIMESTAMP_FIELDS = frozenset(('issued_at', 'valid_from', 'valid_until'))
+ 
+ 
+ def feeder_limits(config, feeder_id):
+     """Return capacity and ramp Decimals for a feeder, or None."""
+-    feeder = (normalize_config(config).get("feeders") or {}).get(feeder_id)
++    feeder = (normalize_config(config).get('feeders') or {}).get(feeder_id)
+     if not isinstance(feeder, dict):
+         return None
+-    capacity = parse_mw(feeder.get("capacity_mw"))
+-    ramp = parse_mw(feeder.get("ramp_mw_per_min"))
++    capacity = parse_mw(feeder.get('capacity_mw'))
++    ramp = parse_mw(feeder.get('ramp_mw_per_min'))
+     if capacity is None or ramp is None:
+         return None
+     return capacity, ramp
+ 
+ 
++def _utc(value):
++    """Parse a timezone-aware timestamp and convert it to UTC."""
++    if not isinstance(value, str):
++        raise ValueError('timestamp must be a string')
++    stamp = datetime.fromisoformat(value)
++    if stamp.tzinfo is None or stamp.utcoffset() is None:
++        raise ValueError('timestamp requires a timezone')
++    return stamp.astimezone(timezone.utc)
++
++
++def canonical_payload(order):
++    """Return the normalized pipe-separated signed fields."""
++    parts = []
++    for field in SIGNED_FIELDS:
++        value = order[field]
++        if field in TIMESTAMP_FIELDS:
++            value = _utc(value).isoformat(timespec='seconds').replace('+00:00', 'Z')
++        elif field == 'setpoint_mw':
++            mw = parse_mw(value)
++            if mw is None:
++                raise ValueError('invalid setpoint_mw')
++            value = format_mw(mw)
++        parts.append(value)
++    return '|'.join(parts)
++
++
++def sign_order(order, key_material):
++    """Return the lowercase hexadecimal HMAC-SHA256 signature."""
++    if isinstance(key_material, dict):
++        key_material = key_material['material']
++    if isinstance(key_material, str):
++        key_material = key_material.encode('utf-8')
++    payload = canonical_payload(order).encode('utf-8')
++    return hmac.new(key_material, payload, hashlib.sha256).hexdigest()
++
++
++def role_allowed(config, operator_role):
++    """Check exact role membership, respecting an empty allowlist."""
++    roles = normalize_config(config)['allowed_roles']
++    return isinstance(roles, (list, tuple, set, frozenset)) and operator_role in roles
++
++
++def key_material(config, key_id):
++    """Resolve material from a plain key or a structured key entry."""
++    entry = (config.get('keys') or {}).get(key_id)
++    if isinstance(entry, dict):
++        return entry.get('material')
++    return entry
++
++
++def key_status(config, key_id, valid_from):
++    """Return the first key rejection reason, or None for a usable key."""
++    entry = (config.get('keys') or {}).get(key_id)
++    if entry is None:
++        return 'unknown_key'
++    if isinstance(entry, dict):
++        if entry.get('status', 'active') != 'active':
++            return 'retired_key'
++        deadline = entry.get('not_after')
++        if deadline is not None:
++            start = _utc(valid_from) if isinstance(valid_from, str) else valid_from
++            if start > _utc(deadline):
++                return 'key_expired'
++        entry = entry.get('material')
++    if not isinstance(entry, (str, bytes)) or not entry:
++        return 'unknown_key'
++    return None
++
++
++def verify_signature(order, material):
++    """Compare signatures without content-dependent early exits."""
++    supplied = order.get('signature')
++    if not isinstance(supplied, str) or not supplied.isascii():
++        return False
++    return hmac.compare_digest(sign_order(order, material), supplied)
++
++
++def authorization_reason(config, order):
++    """Apply authorization gates after shape and feeder validation."""
++    if not role_allowed(config, order['operator_role']):
++        return 'unauthorized_role'
++    key_id = order['key_id']
++    reason = key_status(config, key_id, order['valid_from'])
++    if reason is not None:
++        return reason
++    if not verify_signature(order, key_material(config, key_id)):
++        return 'bad_signature'
++    return None
+diff --git a/app/gridguard/redaction.py b/app/gridguard/redaction.py
+index 77391e4..85b5ea1 100644
+--- a/app/gridguard/redaction.py
++++ b/app/gridguard/redaction.py
+@@ -10,12 +10,14 @@ audit reader may see.
+ def redact_operator(operator_id):
+     """Return the audit spelling of an operator identifier."""
+     text = str(operator_id or "").strip()
+-    return text
++    if len(text) <= 3:
++        return "***"
++    return text[:2] + "***" + text[-1]
+ 
+ 
+ def redacted_fields():
+     """Return the field names audit output treats as sensitive."""
+-    return []
++    return ["operator_id"]
+ 
+ 
+ def contains_raw_operator(payload_text, operator_id):
+diff --git a/app/gridguard/state.py b/app/gridguard/state.py
+index 82323ca..ca9454b 100644
+--- a/app/gridguard/state.py
++++ b/app/gridguard/state.py
+@@ -17,7 +17,15 @@ def empty_state():
+ 
+ def load_state(state):
+     """Return internal state built from a public state document."""
+-    return empty_state()
++    state = state or {}
++    return {
++        "seen_nonces": set(state.get("seen_nonces") or []),
++        "seen_orders": dict(state.get("seen_orders") or {}),
++        "last_setpoint": {
++            key: dict(value)
++            for key, value in (state.get("last_setpoint") or {}).items()
++        },
++    }
+ 
+ 
+ def public_state(state):
+diff --git a/app/gridguard/synthetic.py b/app/gridguard/synthetic.py
+index 4e29479..970bc6b 100644
+--- a/app/gridguard/synthetic.py
++++ b/app/gridguard/synthetic.py
+@@ -1,10 +1,4 @@
+-"""Deterministic synthetic dispatch stream for the bench.
+-
+-Eight feeders receive one order per minute each, setpoints wander
+-around a 200 MW centre from a seeded generator, and every order is
+-signed with the bench key. Same seed, same stream, byte for byte.
+-No real grid, customer, or operator data appears here.
+-"""
++"""Deterministic synthetic dispatch stream for the bench."""
+ 
+ import random
+ from datetime import datetime, timedelta, timezone
+@@ -13,43 +7,57 @@ from .canonical import sign_order
+ from .config import DEFAULT_RETENTION_DAYS
+ from .timeutil import format_ts
+ 
+-BENCH_KEY_ID = "bench-key"
+-BENCH_MATERIAL = "bench-material-17257"
++BENCH_KEY_ID = 'bench-key'
++BENCH_MATERIAL = 'bench-material-17257'
+ FEEDER_COUNT = 8
+ CENTRE_MW = 200
+ 
+ 
+ def bench_config():
+     """Return the dispatch config matching the synthetic stream."""
+-    return {}
++    return {
++        'feeders': {
++            feeder_id(i): {'capacity_mw': '300.000',
++                           'ramp_mw_per_min': '10.000'}
++            for i in range(FEEDER_COUNT)
++        },
++        'keys': {BENCH_KEY_ID: BENCH_MATERIAL},
++        'allowed_roles': ['dispatcher'],
++        'now': '2027-01-01T00:00:00Z',
++        'audit_retention_days': DEFAULT_RETENTION_DAYS,
++    }
+ 
+ 
+ def feeder_id(index):
+     """Return the feeder identifier for a zero based index."""
+-    return "F%02d" % (index % FEEDER_COUNT + 1)
++    return 'F%02d' % (index % FEEDER_COUNT + 1)
+ 
+ 
+ def build_orders(records, seed):
+-    """Build the seeded synthetic order stream."""
++    """Build a bounded seeded random walk in integer milliwatts of MW."""
+     rng = random.Random(seed)
+     base = datetime(2027, 1, 1, tzinfo=timezone.utc)
++    levels = [CENTRE_MW * 1000] * FEEDER_COUNT
+     orders = []
+     for i in range(records):
++        index = i % FEEDER_COUNT
+         start = base + timedelta(minutes=i // FEEDER_COUNT)
++        level = max(180000, min(220000, levels[index] + rng.randint(-5000, 5000)))
++        levels[index] = level
+         order = {
+-            "order_id": "bench-%d" % i,
+-            "feeder_id": feeder_id(i),
+-            "operator_id": "operator-bench",
+-            "operator_role": "dispatcher",
+-            "issued_at": format_ts(start - timedelta(seconds=60)),
+-            "valid_from": format_ts(start),
+-            "valid_until": format_ts(start + timedelta(hours=1)),
+-            "setpoint_mw": "%.3f" % (CENTRE_MW + rng.randint(-20, 20)),
+-            "nonce": "bench-nonce-%d-%d" % (seed, i),
+-            "key_id": BENCH_KEY_ID,
+-            "signature": "",
++            'order_id': 'bench-%d' % i,
++            'feeder_id': feeder_id(i),
++            'operator_id': 'operator-bench',
++            'operator_role': 'dispatcher',
++            'issued_at': format_ts(start - timedelta(seconds=60)),
++            'valid_from': format_ts(start),
++            'valid_until': format_ts(start + timedelta(hours=1)),
++            'setpoint_mw': '%d.%03d' % divmod(level, 1000),
++            'nonce': 'bench-nonce-%d-%d' % (seed, i),
++            'key_id': BENCH_KEY_ID,
++            'signature': '',
+         }
+-        order["signature"] = sign_order(order, BENCH_MATERIAL)
++        order['signature'] = sign_order(order, BENCH_MATERIAL)
+         orders.append(order)
+     return orders
+ 
+diff --git a/app/gridguard/validation.py b/app/gridguard/validation.py
+index 7cad632..6f76a1a 100644
+--- a/app/gridguard/validation.py
++++ b/app/gridguard/validation.py
+@@ -10,6 +10,8 @@ from .errors import MALFORMED
+ from .mwmath import parse_mw
+ from .timeutil import parse_ts
+ 
++MIN_NONCE_LENGTH = 8
++
+ 
+ def parsed_fields(order):
+     """Return parsed timestamps and setpoint for a raw order."""
+@@ -28,7 +30,18 @@ def shape_problem(order):
+     """Return a malformed reason when the order shape is off."""
+     if not isinstance(order, dict):
+         return MALFORMED
+-    if not str(order.get("order_id") or "").strip():
++    if set(order.keys()) != set(FIELDS):
++        return MALFORMED
++    for field in FIELDS:
++        value = order[field]
++        if not isinstance(value, str) or not value.strip():
++            return MALFORMED
++    if len(order["nonce"]) < MIN_NONCE_LENGTH:
++        return MALFORMED
++    parsed = parsed_fields(order)
++    if any(value is None for value in parsed.values()):
++        return MALFORMED
++    if parsed["valid_until"] <= parsed["valid_from"]:
+         return MALFORMED
+     return None
+ 
