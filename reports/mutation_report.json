@@ -5,283 +5,283 @@
   "results": [
     {
       "detected": true,
-      "elapsed_s": 0.119,
+      "elapsed_s": 0.745,
       "exit_code": 1,
-      "failures": 36,
+      "failures": 38,
       "mutant": "window_cap_shrunk",
-      "tests_ran": 61
+      "tests_ran": 70
     },
     {
       "detected": true,
-      "elapsed_s": 0.113,
+      "elapsed_s": 0.745,
       "exit_code": 1,
       "failures": 1,
       "mutant": "skew_widened",
-      "tests_ran": 61
+      "tests_ran": 70
     },
     {
       "detected": true,
-      "elapsed_s": 0.113,
+      "elapsed_s": 0.739,
       "exit_code": 1,
       "failures": 1,
       "mutant": "issued_early_widened",
-      "tests_ran": 61
+      "tests_ran": 70
     },
     {
       "detected": true,
-      "elapsed_s": 0.117,
+      "elapsed_s": 0.738,
       "exit_code": 1,
       "failures": 1,
       "mutant": "retention_days_off",
-      "tests_ran": 61
+      "tests_ran": 70
     },
     {
       "detected": true,
-      "elapsed_s": 0.115,
+      "elapsed_s": 0.748,
       "exit_code": 1,
       "failures": 1,
       "mutant": "redaction_prefix_long",
-      "tests_ran": 61
+      "tests_ran": 70
     },
     {
       "detected": true,
-      "elapsed_s": 0.119,
+      "elapsed_s": 0.74,
       "exit_code": 1,
       "failures": 1,
       "mutant": "redaction_suffix_wrong",
-      "tests_ran": 61
+      "tests_ran": 70
     },
     {
       "detected": true,
-      "elapsed_s": 0.113,
+      "elapsed_s": 0.743,
+      "exit_code": 1,
+      "failures": 1,
+      "mutant": "redaction_short_kept",
+      "tests_ran": 70
+    },
+    {
+      "detected": true,
+      "elapsed_s": 0.756,
       "exit_code": 1,
       "failures": 1,
       "mutant": "nonce_floor_lowered",
-      "tests_ran": 61
+      "tests_ran": 70
     },
     {
       "detected": true,
-      "elapsed_s": 0.129,
+      "elapsed_s": 0.762,
       "exit_code": 1,
       "failures": 1,
       "mutant": "precision_floor_lowered",
-      "tests_ran": 61
+      "tests_ran": 70
     },
     {
       "detected": true,
-      "elapsed_s": 0.109,
+      "elapsed_s": 0.749,
       "exit_code": 1,
       "failures": 1,
       "mutant": "negative_floor_lowered",
-      "tests_ran": 61
+      "tests_ran": 70
     },
     {
       "detected": true,
-      "elapsed_s": 0.109,
+      "elapsed_s": 0.749,
       "exit_code": 1,
       "failures": 1,
       "mutant": "capacity_boundary",
-      "tests_ran": 61
+      "tests_ran": 70
     },
     {
       "detected": true,
-      "elapsed_s": 0.109,
+      "elapsed_s": 0.745,
       "exit_code": 1,
       "failures": 1,
       "mutant": "curtailment_boundary",
-      "tests_ran": 61
+      "tests_ran": 70
     },
     {
       "detected": true,
-      "elapsed_s": 0.109,
-      "exit_code": 1,
-      "failures": 1,
-      "mutant": "ramp_boundary",
-      "tests_ran": 61
-    },
-    {
-      "detected": true,
-      "elapsed_s": 0.122,
-      "exit_code": 1,
-      "failures": 1,
-      "mutant": "maintenance_end_inclusive",
-      "tests_ran": 61
-    },
-    {
-      "detected": true,
-      "elapsed_s": 0.114,
-      "exit_code": 1,
-      "failures": 1,
-      "mutant": "peak_rounding",
-      "tests_ran": 61
-    },
-    {
-      "detected": true,
-      "elapsed_s": 0.115,
-      "exit_code": 1,
-      "failures": 2,
-      "mutant": "total_final_overwrite",
-      "tests_ran": 61
-    },
-    {
-      "detected": true,
-      "elapsed_s": 0.112,
-      "exit_code": 1,
-      "failures": 1,
-      "mutant": "acceptance_ratio_skew",
-      "tests_ran": 61
-    },
-    {
-      "detected": true,
-      "elapsed_s": 0.113,
-      "exit_code": 1,
-      "failures": 2,
-      "mutant": "duplicate_reason",
-      "tests_ran": 61
-    },
-    {
-      "detected": true,
-      "elapsed_s": 0.111,
-      "exit_code": 1,
-      "failures": 2,
-      "mutant": "replay_reason",
-      "tests_ran": 61
-    },
-    {
-      "detected": true,
-      "elapsed_s": 0.113,
-      "exit_code": 1,
-      "failures": 3,
-      "mutant": "signature_reason",
-      "tests_ran": 61
-    },
-    {
-      "detected": true,
-      "elapsed_s": 0.117,
-      "exit_code": 1,
-      "failures": 3,
-      "mutant": "role_reason",
-      "tests_ran": 61
-    },
-    {
-      "detected": true,
-      "elapsed_s": 0.112,
-      "exit_code": 1,
-      "failures": 1,
-      "mutant": "feeder_reason",
-      "tests_ran": 61
-    },
-    {
-      "detected": true,
-      "elapsed_s": 0.113,
-      "exit_code": 1,
-      "failures": 1,
-      "mutant": "retired_reason",
-      "tests_ran": 61
-    },
-    {
-      "detected": true,
-      "elapsed_s": 0.121,
-      "exit_code": 1,
-      "failures": 1,
-      "mutant": "expired_reason",
-      "tests_ran": 61
-    },
-    {
-      "detected": true,
-      "elapsed_s": 0.123,
-      "exit_code": 1,
-      "failures": 5,
-      "mutant": "processing_order_reversed",
-      "tests_ran": 61
-    },
-    {
-      "detected": true,
-      "elapsed_s": 0.114,
-      "exit_code": 1,
-      "failures": 2,
-      "mutant": "nonce_not_recorded",
-      "tests_ran": 61
-    },
-    {
-      "detected": true,
-      "elapsed_s": 0.115,
-      "exit_code": 1,
-      "failures": 1,
-      "mutant": "canonical_mw_raw",
-      "tests_ran": 61
-    },
-    {
-      "detected": true,
-      "elapsed_s": 0.122,
-      "exit_code": 1,
-      "failures": 38,
-      "mutant": "signature_case_flipped",
-      "tests_ran": 61
-    },
-    {
-      "detected": true,
-      "elapsed_s": 0.119,
-      "exit_code": 1,
-      "failures": 2,
-      "mutant": "feeder_final_shifted",
-      "tests_ran": 61
-    },
-    {
-      "detected": true,
-      "elapsed_s": 0.15,
-      "exit_code": 1,
-      "failures": 1,
-      "mutant": "reason_count_doubled",
-      "tests_ran": 61
-    },
-    {
-      "detected": true,
-      "elapsed_s": 0.134,
-      "exit_code": 1,
-      "failures": 1,
-      "mutant": "state_nonces_dropped",
-      "tests_ran": 61
-    },
-    {
-      "detected": true,
-      "elapsed_s": 0.131,
-      "exit_code": 1,
-      "failures": 4,
-      "mutant": "last_setpoint_time_shifted",
-      "tests_ran": 61
-    },
-    {
-      "detected": true,
-      "elapsed_s": 0.116,
-      "exit_code": 1,
-      "failures": 1,
-      "mutant": "group_cap_boundary",
-      "tests_ran": 61
-    },
-    {
-      "detected": true,
-      "elapsed_s": 0.125,
+      "elapsed_s": 0.762,
       "exit_code": 1,
       "failures": 1,
       "mutant": "derating_boundary",
-      "tests_ran": 61
+      "tests_ran": 70
     },
     {
       "detected": true,
-      "elapsed_s": 0.209,
+      "elapsed_s": 0.744,
+      "exit_code": 1,
+      "failures": 1,
+      "mutant": "ramp_boundary",
+      "tests_ran": 70
+    },
+    {
+      "detected": true,
+      "elapsed_s": 0.743,
+      "exit_code": 1,
+      "failures": 1,
+      "mutant": "maintenance_end_inclusive",
+      "tests_ran": 70
+    },
+    {
+      "detected": true,
+      "elapsed_s": 0.771,
+      "exit_code": 1,
+      "failures": 1,
+      "mutant": "peak_rounding",
+      "tests_ran": 70
+    },
+    {
+      "detected": true,
+      "elapsed_s": 0.818,
+      "exit_code": 1,
+      "failures": 2,
+      "mutant": "duplicate_reason",
+      "tests_ran": 70
+    },
+    {
+      "detected": true,
+      "elapsed_s": 0.744,
+      "exit_code": 1,
+      "failures": 2,
+      "mutant": "replay_reason",
+      "tests_ran": 70
+    },
+    {
+      "detected": true,
+      "elapsed_s": 0.75,
+      "exit_code": 1,
+      "failures": 4,
+      "mutant": "signature_reason",
+      "tests_ran": 70
+    },
+    {
+      "detected": true,
+      "elapsed_s": 0.743,
+      "exit_code": 1,
+      "failures": 3,
+      "mutant": "role_reason",
+      "tests_ran": 70
+    },
+    {
+      "detected": true,
+      "elapsed_s": 0.747,
+      "exit_code": 1,
+      "failures": 1,
+      "mutant": "feeder_reason",
+      "tests_ran": 70
+    },
+    {
+      "detected": true,
+      "elapsed_s": 0.751,
+      "exit_code": 1,
+      "failures": 1,
+      "mutant": "retired_reason",
+      "tests_ran": 70
+    },
+    {
+      "detected": true,
+      "elapsed_s": 0.752,
+      "exit_code": 1,
+      "failures": 1,
+      "mutant": "expired_reason",
+      "tests_ran": 70
+    },
+    {
+      "detected": true,
+      "elapsed_s": 0.749,
+      "exit_code": 1,
+      "failures": 5,
+      "mutant": "processing_order_reversed",
+      "tests_ran": 70
+    },
+    {
+      "detected": true,
+      "elapsed_s": 0.764,
+      "exit_code": 1,
+      "failures": 2,
+      "mutant": "nonce_not_recorded",
+      "tests_ran": 70
+    },
+    {
+      "detected": true,
+      "elapsed_s": 0.755,
+      "exit_code": 1,
+      "failures": 1,
+      "mutant": "canonical_mw_raw",
+      "tests_ran": 70
+    },
+    {
+      "detected": true,
+      "elapsed_s": 0.75,
+      "exit_code": 1,
+      "failures": 40,
+      "mutant": "signature_case_flipped",
+      "tests_ran": 70
+    },
+    {
+      "detected": true,
+      "elapsed_s": 0.742,
+      "exit_code": 1,
+      "failures": 1,
+      "mutant": "state_nonces_dropped",
+      "tests_ran": 70
+    },
+    {
+      "detected": true,
+      "elapsed_s": 0.753,
+      "exit_code": 1,
+      "failures": 1,
+      "mutant": "group_cap_boundary",
+      "tests_ran": 70
+    },
+    {
+      "detected": true,
+      "elapsed_s": 0.751,
       "exit_code": 1,
       "failures": 1,
       "mutant": "key_expiry_boundary",
-      "tests_ran": 61
+      "tests_ran": 70
     },
     {
       "detected": true,
-      "elapsed_s": 0.132,
+      "elapsed_s": 0.76,
       "exit_code": 1,
-      "failures": 44,
+      "failures": 47,
       "mutant": "role_gate_inverted",
-      "tests_ran": 61
+      "tests_ran": 70
+    },
+    {
+      "detected": true,
+      "elapsed_s": 0.752,
+      "exit_code": 1,
+      "failures": 1,
+      "mutant": "window_reason_swapped",
+      "tests_ran": 70
+    },
+    {
+      "detected": true,
+      "elapsed_s": 0.745,
+      "exit_code": 1,
+      "failures": 1,
+      "mutant": "stale_reason_swapped",
+      "tests_ran": 70
+    },
+    {
+      "detected": true,
+      "elapsed_s": 0.754,
+      "exit_code": 1,
+      "failures": 1,
+      "mutant": "maintenance_reason_swapped",
+      "tests_ran": 70
+    },
+    {
+      "detected": true,
+      "elapsed_s": 0.746,
+      "exit_code": 1,
+      "failures": 1,
+      "mutant": "shape_extra_field_allowed",
+      "tests_ran": 70
     }
   ]
 }

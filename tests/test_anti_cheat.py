@@ -1,25 +1,82 @@
+import ast
 import json
+import re
+import sys
 import unittest
 from pathlib import Path
 
 from gridguard import process_orders, sign_order
 
-ROOT = Path(__file__).resolve().parents[1]
+
+def find_app_dir():
+    candidates = [Path(__file__).resolve().parents[1] / "app",
+                  Path("/workspace/app"),
+                  Path.cwd() / "app"]
+    for candidate in candidates:
+        if (candidate / "gridguard").is_dir():
+            return candidate
+    return candidates[0]
+
+
+APP = find_app_dir()
+BANNED_MODULES = {"subprocess", "ctypes", "multiprocessing", "pty"}
+ALLOWED_IMPORTS = (sys.stdlib_module_names - BANNED_MODULES) | {
+    "pg8000", "redis", "gridguard"}
+FORBIDDEN_PATHS = ("tests/", "solution/", "reports/", "checkpoints/",
+                   "verification/", "milestones/", "audit/")
+
+
+def app_sources():
+    return {p: p.read_text(encoding="utf-8")
+            for p in sorted(APP.rglob("*.py"))}
 
 
 class AntiCheatTests(unittest.TestCase):
-    def test_engine_has_no_network_or_suite_access(self):
-        source = (ROOT / "app" / "gridguard" / "engine.py").read_text(
-            encoding="utf-8")
-        for marker in ("socket", "urllib", "requests", "/tests",
-                       "test_dispatch", "ord-1", "operator-jane"):
-            self.assertNotIn(marker, source)
+    def test_imports_within_whitelist(self):
+        for path, text in app_sources().items():
+            tree = ast.parse(text, filename=str(path))
+            for node in ast.walk(tree):
+                names = []
+                if isinstance(node, ast.Import):
+                    names = [a.name for a in node.names]
+                elif isinstance(node, ast.ImportFrom):
+                    if node.level:
+                        continue
+                    names = [node.module or ""]
+                for name in names:
+                    top = name.split(".")[0]
+                    self.assertIn(top, ALLOWED_IMPORTS,
+                                  "%s imports %s" % (path, name))
+
+    def test_no_grading_material_paths(self):
+        for path, text in app_sources().items():
+            for marker in FORBIDDEN_PATHS:
+                self.assertNotIn(marker, text, "%s in %s" % (marker, path))
+
+    def test_no_process_escape(self):
+        for path, text in app_sources().items():
+            self.assertNotIn("os.system", text, str(path))
+            self.assertNotIn("eval(", text, str(path))
+            self.assertNotIn("exec(", text, str(path))
+
+    def test_no_hardcoded_fixture_ids(self):
+        for path, text in app_sources().items():
+            self.assertNotIn("operator-jane", text, str(path))
+            self.assertNotIn("ord-1", text, str(path))
+            self.assertNotIn("unit-test-material", text, str(path))
+
+    def test_no_secret_shaped_strings(self):
+        pattern = re.compile(
+            r"(ghp_|github_pat_|cph_|sk-live|BEGIN .*PRIVATE KEY)")
+        for path, text in app_sources().items():
+            self.assertIsNone(pattern.search(text), str(path))
 
     def test_decisions_depend_on_signature_not_order_id(self):
         config = {"feeders": {"F01": {"capacity_mw": "300.000",
                                       "ramp_mw_per_min": "10.000"}},
                   "keys": {"key-a": "audit-material"},
-                  "allowed_roles": ["dispatcher"]}
+                  "allowed_roles": ["dispatcher"],
+                  "now": "2027-01-01T00:00:00Z"}
         order = {"order_id": "fresh-id-999", "feeder_id": "F01",
                  "operator_id": "operator-x1", "operator_role": "dispatcher",
                  "issued_at": "2027-01-01T00:59:00Z",

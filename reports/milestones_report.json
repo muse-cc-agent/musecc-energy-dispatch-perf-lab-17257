@@ -16,12 +16,12 @@
         "rejected": 3,
         "total_final_mw": "100.000"
       },
-      "checkpoint": "m1",
+      "checkpoint": "checkpoints/m1",
       "checkpoint_dir": "checkpoints/m1",
       "matched": true,
       "milestone_id": "M1",
       "orders": 4,
-      "wait_ms": 0.413
+      "wait_ms": 0.671
     },
     {
       "actual": {
@@ -38,12 +38,12 @@
         "rejected": 3,
         "total_final_mw": "100.000"
       },
-      "checkpoint": "m2",
+      "checkpoint": "checkpoints/m2",
       "checkpoint_dir": "checkpoints/m2",
       "matched": true,
       "milestone_id": "M2",
       "orders": 4,
-      "wait_ms": 0.379
+      "wait_ms": 0.554
     },
     {
       "actual": {
@@ -60,12 +60,12 @@
         "rejected": 3,
         "total_final_mw": "100.000"
       },
-      "checkpoint": "m3",
+      "checkpoint": "checkpoints/m3",
       "checkpoint_dir": "checkpoints/m3",
       "matched": true,
       "milestone_id": "M3",
       "orders": 4,
-      "wait_ms": 0.366
+      "wait_ms": 0.595
     },
     {
       "actual": {
@@ -82,12 +82,12 @@
         "rejected": 1,
         "total_final_mw": "160.000"
       },
-      "checkpoint": "m4",
+      "checkpoint": "checkpoints/m4",
       "checkpoint_dir": "checkpoints/m4",
       "matched": true,
       "milestone_id": "M4",
       "orders": 3,
-      "wait_ms": 0.224
+      "wait_ms": 0.406
     }
   ]
 }

@@ -1,11 +1,10 @@
 #!/usr/bin/env bash
-# Full local verification. Runs the suite against the baseline (must
+# Offline verification. Runs the suite against the baseline (must
 # fail), the reference patch and the alternative patch (must pass),
-# then negative controls, milestone replay, the isolated model
-# trial, the compliance scan, and mutation testing. Finally it
-# rebuilds reports/SHA256SUMS and checks every entry.
-# Diffs are applied and the manifest is built in pure Python, so
-# this runs in a bare python:3.12-slim container.
+# then negative controls, milestone replay, the compliance scan,
+# and mutation testing. Finally it rebuilds reports/SHA256SUMS and
+# checks every entry. Live Compose verification is separate:
+# docker compose run --rm verify
 set -uo pipefail
 cd "$(dirname "$0")/.."
 ROOT="$(pwd)"
@@ -13,7 +12,6 @@ export PYTHONDONTWRITEBYTECODE=1
 fail=0
 
 apply_patch() {
-  # $1 = target directory, $2 = patch path relative to the repo root
   python3 - "$ROOT" "$1" "$ROOT/$2" <<'PY'
 import sys
 from pathlib import Path
@@ -34,7 +32,7 @@ run_variant() {
     apply_patch "$tmp" "$patch_file" || { echo "$name patch failed"; fail=1; }
   fi
   start=$(date +%s.%N)
-  (cd "$tmp" && PYTHONPATH=app PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests) > "$ROOT/$outfile" 2>&1
+  (cd "$tmp" && PYTHONPATH=app PYTHONDONTWRITEBYTECODE=1 python3 -B -m unittest discover -s tests) > "$ROOT/$outfile" 2>&1
   code=$?
   end=$(date +%s.%N)
   elapsed=$(python3 -c "print(round($end - $start, 3))")
@@ -52,24 +50,23 @@ run_variant alt_impl solution/alt_impl.patch pass reports/alt_run.txt
 bench_tmp="$(mktemp -d)"
 cp -r "$ROOT/app" "$bench_tmp/"
 apply_patch "$bench_tmp" solution/reference.patch || fail=1
-(cd "$bench_tmp" && PYTHONPATH=app PYTHONDONTWRITEBYTECODE=1 python3 -m gridguard bench --records 20000 --seed 17257) > "$ROOT/reports/bench_run.txt" 2>&1 || fail=1
+(cd "$bench_tmp" && PYTHONPATH=app PYTHONDONTWRITEBYTECODE=1 python3 -B -m gridguard bench --records 20000 --seed 17257) > "$ROOT/reports/bench_run.txt" 2>&1 || fail=1
 cat "$ROOT/reports/bench_run.txt"
 rm -rf "$bench_tmp"
 
-python3 reports/run_negative_controls.py || fail=1
-python3 reports/run_milestones.py || fail=1
-python3 reports/run_model_trial.py || fail=1
-python3 reports/run_compliance.py || fail=1
-python3 reports/run_mutants.py || fail=1
+python3 -B reports/run_negative_controls.py || fail=1
+python3 -B reports/run_milestones.py || fail=1
+python3 -B reports/run_compliance.py || fail=1
+python3 -B reports/run_mutants.py || fail=1
 
-python3 - <<'PY' || fail=1
+python3 -B - <<'PY' || fail=1
 import hashlib
 import sys
 from pathlib import Path
 
 root = Path.cwd()
 manifest = "reports/SHA256SUMS"
-skip_dirs = {".git", "__pycache__", ".pytest_cache", ".venv"}
+skip_dirs = {".git", "__pycache__", ".pytest_cache", ".venv", ".ruff_cache"}
 rels = sorted(
     fp.relative_to(root).as_posix()
     for fp in root.rglob("*")

@@ -3,6 +3,7 @@
     "dispatcher",
     "admin"
   ],
+  "checkpoint": "m3",
   "curtailment_cap_mw": "250.000",
   "feeders": {
     "F01": {

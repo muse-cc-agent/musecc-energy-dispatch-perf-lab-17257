@@ -3,6 +3,7 @@
     "dispatcher",
     "admin"
   ],
+  "checkpoint": "m4",
   "feeders": {
     "F01": {
       "capacity_mw": "300.000",

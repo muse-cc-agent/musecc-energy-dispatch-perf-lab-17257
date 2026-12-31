@@ -1,0 +1,21 @@
+{
+  "allowed_roles": [
+    "dispatcher",
+    "admin"
+  ],
+  "audit_retention_days": 2555,
+  "feeders": {
+    "F01": {
+      "capacity_mw": "300.000",
+      "ramp_mw_per_min": "10.000"
+    },
+    "F02": {
+      "capacity_mw": "120.000",
+      "ramp_mw_per_min": "5.000"
+    }
+  },
+  "keys": {
+    "key-a": "gridguard-live-material-17257"
+  },
+  "now": "2027-01-01T00:00:00Z"
+}

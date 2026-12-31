@@ -5,7 +5,55 @@
   },
   "copyleft_dependencies": [],
   "project_license": "MIT",
-  "runtime_dependencies": [],
+  "project_version": "3.0.0",
+  "runtime_dependencies": [
+    {
+      "direct": true,
+      "name": "pg8000",
+      "spdx": "BSD-3-Clause",
+      "version": "1.31.2"
+    },
+    {
+      "direct": true,
+      "name": "redis",
+      "spdx": "MIT",
+      "version": "5.2.1"
+    },
+    {
+      "direct": false,
+      "name": "scramp",
+      "spdx": "MIT",
+      "version": "1.5.0"
+    },
+    {
+      "direct": false,
+      "name": "asn1crypto",
+      "spdx": "MIT",
+      "version": "1.5.1"
+    },
+    {
+      "direct": false,
+      "name": "python-dateutil",
+      "spdx": "Apache-2.0",
+      "version": "2.9.0.post0"
+    },
+    {
+      "direct": false,
+      "name": "six",
+      "spdx": "MIT",
+      "version": "1.16.0"
+    }
+  ],
+  "service_images": [
+    {
+      "name": "postgres:16.4-alpine",
+      "spdx": "PostgreSQL"
+    },
+    {
+      "name": "redis:7.2-alpine",
+      "spdx": "BSD-3-Clause"
+    }
+  ],
   "standard_library": {
     "name": "Python 3.12 standard library",
     "spdx": "PSF-2.0"

@@ -1,5 +1,7 @@
-scanned_files=53
-runtime_dependencies=0
+scanned_files=88
+runtime_dependencies=6
+direct_dependencies=2
 copyleft_dependencies=0
 project_license=MIT
+sql_files=1
 findings=0

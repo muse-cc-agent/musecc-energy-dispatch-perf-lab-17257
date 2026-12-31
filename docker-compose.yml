@@ -1,23 +1,120 @@
 services:
-  solve:
+  db:
+    image: postgres:16.4-alpine
+    environment:
+      POSTGRES_DB: gridguard
+      POSTGRES_USER: gridguard
+      POSTGRES_PASSWORD: gridguard-local
+    volumes:
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gridguard -d gridguard"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+    networks:
+      - internal_net
+  cache:
+    image: redis:7.2-alpine
+    command: ["redis-server", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+    networks:
+      - internal_net
+  api:
     build:
       context: .
-      target: base
+    working_dir: /workspace
+    command: ["python3", "-B", "-m", "gridguard", "serve", "--host", "0.0.0.0", "--port", "8080"]
+    restart: unless-stopped
+    environment:
+      PYTHONPATH: /workspace/app
+      PYTHONDONTWRITEBYTECODE: "1"
+      PYTHONUNBUFFERED: "1"
+      PGHOST: db
+      PGPORT: "5432"
+      PGDATABASE: gridguard
+      PGUSER: gridguard
+      PGPASSWORD: gridguard-local
+      REDIS_HOST: cache
+      REDIS_PORT: "6379"
+      API_HOST: 0.0.0.0
+      API_PORT: "8080"
+      REQUIRE_LIVE_INFRA: "1"
+    volumes:
+      - ./app:/workspace/app:ro
+    depends_on:
+      db:
+        condition: service_healthy
+      cache:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python3", "-B", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=3)"]
+      interval: 3s
+      timeout: 4s
+      retries: 30
+      start_period: 5s
+    networks:
+      - internal_net
+  solve:
+    build:
+      context: ./docker/solve
+      additional_contexts:
+        app_src: ./app
+        db_src: ./db/init
+        fixtures_src: ./fixtures
     working_dir: /workspace
     environment:
       PYTHONPATH: /workspace/app
+      PYTHONDONTWRITEBYTECODE: "1"
+      PYTHONUNBUFFERED: "1"
     volumes:
       - ./app:/workspace/app
+      - ./db/init:/workspace/db/init:ro
+      - ./fixtures:/workspace/fixtures:ro
+      - ./instruction.md:/workspace/instruction.md:ro
+      - ./requirements.lock:/workspace/requirements.lock:ro
     network_mode: none
     mem_limit: 256m
-    command: ["python3", "-m", "gridguard", "bench", "--records", "20000", "--seed", "17257"]
+    command: ["python3", "-B", "-m", "gridguard", "bench", "--records", "20000", "--seed", "17257"]
   verify:
     build:
       context: .
-      target: verify
     working_dir: /workspace
     environment:
       PYTHONPATH: /workspace/app
-    network_mode: none
+      PYTHONDONTWRITEBYTECODE: "1"
+      PYTHONUNBUFFERED: "1"
+      PGHOST: db
+      PGPORT: "5432"
+      PGDATABASE: gridguard
+      PGUSER: gridguard
+      PGPASSWORD: gridguard-local
+      REDIS_HOST: cache
+      REDIS_PORT: "6379"
+      API_BASE_URL: http://api:8080
+      REQUIRE_LIVE_INFRA: "1"
+    volumes:
+      - ./app:/workspace/app:ro
+      - ./tests:/verify_tests:ro
+      - ./db:/workspace/db:ro
+      - ./fixtures:/workspace/fixtures:ro
+      - ./instruction.md:/workspace/instruction.md:ro
+    depends_on:
+      db:
+        condition: service_healthy
+      cache:
+        condition: service_healthy
+      api:
+        condition: service_healthy
     mem_limit: 512m
-    command: ["python3", "-m", "unittest", "discover", "-s", "/tests"]
+    command: ["sh", "-c", "python3 -B -m unittest discover -s /verify_tests -p test_live_integration.py -v; live_rc=$$?; python3 -B -m unittest discover -s /verify_tests -v; full_rc=$$?; if [ $$live_rc -ne 0 ] || [ $$full_rc -ne 0 ]; then exit 1; fi; exit 0"]
+    networks:
+      - internal_net
+networks:
+  internal_net:
+    driver: bridge
+    internal: true

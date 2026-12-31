@@ -150,7 +150,8 @@ def make_workspace(patch=None, engine_text=None):
 def run_suite(work, fast=False):
     if fast:
         cmd = [sys.executable, "-m", "unittest",
-               "tests.test_dispatch", "tests.test_anti_cheat"]
+               "tests.test_dispatch", "tests.test_anti_cheat",
+               "tests.test_service"]
     else:
         cmd = [sys.executable, "-m", "unittest", "discover", "-s", "tests"]
     env = dict(os.environ, PYTHONPATH="app", PYTHONDONTWRITEBYTECODE="1")

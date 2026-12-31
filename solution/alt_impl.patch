@@ -1,492 +1,540 @@
---- a/app/gridguard/engine.py
-+++ b/app/gridguard/engine.py
-@@ -1,104 +1,346 @@
--"""GridGuard dispatch order gate, initial version.
--
--Known gaps tracked for the hardening pass: order signatures are not
--verified against the key ring, replay and duplicate state is not kept,
--feeder capacity and ramp limits are not enforced, and audit entries
--still carry the raw operator identifier. Setpoints go through float,
--which can drift on three decimal megawatt values.
-+"""Alternative GridGuard gate built as a staged rule pipeline.
-+
-+Each order walks a list of named gates. The first gate that objects
-+fixes the rejection reason, which keeps the priority order explicit.
-+State lives in plain dictionaries so it round trips through JSON.
+diff --git a/app/gridguard/canonical.py b/app/gridguard/canonical.py
+index fe810ac..c065fe8 100644
+--- a/app/gridguard/canonical.py
++++ b/app/gridguard/canonical.py
+@@ -1,12 +1,16 @@
+-"""Canonical payload and order signing.
++"""Signing payload assembly, alternative build.
+ 
+-The signed payload joins the order fields with a pipe separator.
+-Signatures are hex digests over that payload, and the fingerprint
+-helper derives a stable identity for an accepted order from the
+-payload plus its signature.
++Fields are spelled through a dispatch table keyed by field name:
++timestamp fields render in UTC, the setpoint renders at three
++decimals, everything else renders as plain text. The joined
++payload is authenticated with HMAC SHA256.
  """
  
  import hashlib
 +import hmac
- import json
- import random
- import resource
- import time
- from datetime import datetime, timedelta, timezone
 +from decimal import Decimal, InvalidOperation
 +
-+ORDER_KEYS = {"order_id", "feeder_id", "operator_id", "operator_role",
-+              "issued_at", "valid_from", "valid_until", "setpoint_mw",
-+              "nonce", "key_id", "signature"}
-+SIGNING_ORDER = ["order_id", "feeder_id", "operator_id", "operator_role",
-+                 "issued_at", "valid_from", "valid_until", "setpoint_mw",
-+                 "nonce", "key_id"]
-+TIME_KEYS = {"issued_at", "valid_from", "valid_until"}
++from .timeutil import format_ts, parse_ts
+ 
+ FIELDS = (
+     "order_id", "feeder_id", "operator_id", "operator_role",
+@@ -17,33 +21,53 @@ SIGNED_FIELDS = FIELDS[:-1]
+ TIMESTAMP_FIELDS = ("issued_at", "valid_from", "valid_until")
+ 
+ 
++def _spell_timestamp(value):
++    moment = parse_ts(value)
++    return format_ts(moment) if moment is not None else str(value)
 +
 +
-+def _moment(value):
-+    if not isinstance(value, str):
-+        return None
-+    candidate = value.strip()
-+    if candidate.endswith("Z"):
-+        candidate = candidate[:-1] + "+00:00"
-+    try:
-+        moment = datetime.fromisoformat(candidate)
-+    except ValueError:
-+        return None
-+    return moment.astimezone(timezone.utc) if moment.tzinfo else None
-+
-+
-+def _stamp(moment):
-+    return moment.strftime("%Y-%m-%dT%H:%M:%SZ")
-+
-+
-+def _mw(value):
-+    if isinstance(value, (bool, float)):
-+        return None
++def _spell_setpoint(value):
 +    try:
 +        amount = Decimal(str(value))
 +    except (InvalidOperation, ValueError):
-+        return None
-+    if not amount.is_finite() or amount < 0 or amount.as_tuple().exponent < -3:
-+        return None
-+    return amount.quantize(Decimal("0.001"))
-+
-+
-+def _mw_text(amount):
++        return str(value)
++    if isinstance(value, float) or not amount.is_finite():
++        return str(value)
 +    return format(amount.quantize(Decimal("0.001")), "f")
- 
- 
++
++
++_SPELLERS = {name: _spell_timestamp for name in TIMESTAMP_FIELDS}
++_SPELLERS["setpoint_mw"] = _spell_setpoint
++
++
  def canonical_payload(order):
+     """Return the pipe joined payload that a signature covers."""
+     if not isinstance(order, dict):
+         return ""
 -    return "|".join(str(order.get(field)) for field in sorted(order)
 -                    if field != "signature")
-+    rendered = []
-+    for key in SIGNING_ORDER:
-+        raw = order.get(key)
-+        if key in TIME_KEYS:
-+            moment = _moment(raw)
-+            rendered.append(_stamp(moment) if moment else str(raw))
-+        elif key == "setpoint_mw":
-+            amount = _mw(raw)
-+            rendered.append(_mw_text(amount) if amount is not None else str(raw))
-+        else:
-+            rendered.append(str(raw))
-+    return "|".join(rendered)
++    spelled = []
++    for field in SIGNED_FIELDS:
++        speller = _SPELLERS.get(field, str)
++        spelled.append(speller(order.get(field)))
++    return "|".join(spelled)
  
  
  def sign_order(order, key_material):
--    return hashlib.sha256(canonical_payload(order).encode("utf-8")).hexdigest()
-+    return hmac.new(str(key_material).encode(),
-+                    canonical_payload(order).encode(),
+-    """Return the hex signature for an order under key material."""
+-    digest = hashlib.sha256()
+-    digest.update(str(key_material).encode("utf-8"))
+-    digest.update(canonical_payload(order).encode("utf-8"))
+-    return digest.hexdigest()
++    """Return the HMAC SHA256 hex signature for an order."""
++    return hmac.new(str(key_material).encode("utf-8"),
++                    canonical_payload(order).encode("utf-8"),
 +                    hashlib.sha256).hexdigest()
  
  
- def redact_operator(operator_id):
--    return str(operator_id or "")
-+    text = "" if operator_id is None else str(operator_id)
-+    return "***" if len(text) <= 3 else text[:2] + "***" + text[-1]
+ def verify_signature(order, key_material):
+     """Return True when the order signature matches the material."""
+     if not isinstance(order, dict):
+         return False
+-    expected = sign_order(order, key_material)
+-    return expected == str(order.get("signature") or "").lower()
++    return hmac.compare_digest(
++        sign_order(order, key_material),
++        str(order.get("signature") or "").lower())
+ 
+ 
+ def order_fingerprint(order):
+     """Return a stable fingerprint of payload plus signature."""
+-    material = canonical_payload(order) + "|" + str(
+-        order.get("signature") or "")
+-    return hashlib.sha256(material.encode("utf-8")).hexdigest()
+-
++    blob = canonical_payload(order) + "#" + str(order.get("signature") or "")
++    return hashlib.sha256(blob.encode("utf-8")).hexdigest()
+diff --git a/app/gridguard/engine.py b/app/gridguard/engine.py
+index e4ab395..b0e9362 100644
+--- a/app/gridguard/engine.py
++++ b/app/gridguard/engine.py
+@@ -1,58 +1,272 @@
+-"""GridGuard dispatch order gate.
++"""GridGuard gate, alternative integer pipeline build.
+ 
+-Orders arrive as signed setpoint requests for named feeders. The
+-gate reads each order, records a decision and an audit row, tracks
+-the last accepted setpoint per feeder, and folds the batch into a
+-summary with utilization and retention figures. Megawatt amounts
+-stay in Decimal form from parsing to summary.
++This build converts every megawatt amount to integer milli-MW and
++every timestamp to epoch seconds up front, then runs the order
++through a list of stage functions. Each stage either passes the
++context along or stamps the rejection reason that ends the run.
++No Decimal arithmetic happens inside the pipeline; Decimals only
++reappear when rows and summaries are rendered through the shared
++audit and compliance modules.
+ """
+ 
++import re
++from decimal import Decimal
++
+ from . import bench as bench_module
+ from .audit import audit_row, decision_row, status_for
+-from .canonical import (canonical_payload, order_fingerprint, sign_order,
+-                        verify_signature)
++from .canonical import (FIELDS, canonical_payload, order_fingerprint,
++                        sign_order, verify_signature)
+ from .compliance import build_summary
+ from .compliance import compliance_report as _compliance_report
+ from .config import normalize_config
+-from .errors import ACCEPTED, describe_reason
+-from .gates import feeder_limits
++from .errors import describe_reason
+ from .logging_setup import get_logger, log_event
+ from .redaction import redact_operator
+ from .state import load_state, public_state, record_accepted
+-from .validation import parsed_fields, shape_problem
++from .timeutil import parse_ts
+ 
+ __all__ = ["DispatchEngine", "bench", "canonical_payload",
+            "compliance_report", "process_orders", "redact_operator",
+            "sign_order"]
+ 
++_AMOUNT_RE = re.compile(r"^(\d+)(?:\.(\d{1,3}))?$")
++_TEXT = ("order_id", "feeder_id", "operator_id", "operator_role",
++         "nonce", "key_id", "signature")
 +
 +
-+class _Context:
-+    def __init__(self, config, state):
-+        self.config = config
-+        state = state or {}
-+        self.nonces = set(state.get("seen_nonces") or [])
-+        self.orders = dict(state.get("seen_orders") or {})
-+        self.last = {k: dict(v) for k, v in
-+                     (state.get("last_setpoint") or {}).items()}
-+        self.roles = set(config.get("allowed_roles") or ["dispatcher", "admin"])
-+        self.skew = int(config.get("max_future_skew_seconds", 300))
-+        self.now = _moment(config.get("now")) if config.get("now") else None
-+        raw_cap = config.get("curtailment_cap_mw")
-+        self.cap = _mw(raw_cap) if raw_cap is not None else None
-+
-+    def feeder(self, feeder_id):
-+        entry = (self.config.get("feeders") or {}).get(feeder_id)
-+        if not isinstance(entry, dict):
-+            return None
-+        capacity, ramp = _mw(entry.get("capacity_mw")), _mw(entry.get("ramp_mw_per_min"))
-+        return (capacity, ramp) if capacity is not None and ramp is not None else None
-+
-+    def snapshot(self):
-+        return {"seen_nonces": sorted(self.nonces),
-+                "seen_orders": {k: self.orders[k] for k in sorted(self.orders)},
-+                "last_setpoint": {k: self.last[k] for k in sorted(self.last)}}
++def _milli(value):
++    """Parse a megawatt spelling into integer milli-MW, or None."""
++    if isinstance(value, bool) or isinstance(value, float):
++        return None
++    match = _AMOUNT_RE.match(str(value).strip())
++    if match is None:
++        return None
++    whole = int(match.group(1)) * 1000
++    frac = (match.group(2) or "").ljust(3, "0")
++    return whole + (int(frac) if frac else 0)
 +
 +
-+def _gate_shape(ctx, order, parsed):
-+    if not isinstance(order, dict) or set(order) != ORDER_KEYS:
-+        return "malformed"
-+    for key in ORDER_KEYS - TIME_KEYS - {"setpoint_mw"}:
-+        if not isinstance(order[key], str) or not order[key].strip():
-+            return "malformed"
-+    if len(order["nonce"]) < 8:
-+        return "malformed"
-+    for key in TIME_KEYS:
-+        parsed[key] = _moment(order[key])
-+    parsed["setpoint"] = _mw(order["setpoint_mw"])
-+    if any(parsed[key] is None for key in TIME_KEYS) or parsed["setpoint"] is None:
-+        return "malformed"
-+    if parsed["valid_until"] <= parsed["valid_from"]:
-+        return "malformed"
-+    return None
++def _epoch(value):
++    moment = parse_ts(value)
++    return int(moment.timestamp()) if moment is not None else None
 +
 +
-+def _gate_feeder(ctx, order, parsed):
-+    parsed["limits"] = ctx.feeder(order["feeder_id"])
-+    return None if parsed["limits"] else "unknown_feeder"
++class _Ctx:
++    """Mutable per order context threaded through the stages."""
++
++    def __init__(self, cfg, work, order):
++        self.cfg = cfg
++        self.work = work
++        self.order = order if isinstance(order, dict) else {}
++        self.raw = order
++        self.reason = None
++        self.fingerprint = None
++        self.milli = _milli(self.order.get("setpoint_mw"))
++        self.issued = _epoch(self.order.get("issued_at"))
++        self.starts = _epoch(self.order.get("valid_from"))
++        self.ends = _epoch(self.order.get("valid_until"))
++        self.capacity = None
++        self.ramp = None
++
++    def parsed(self):
++        return {
++            "issued_at": parse_ts(self.order.get("issued_at")),
++            "valid_from": parse_ts(self.order.get("valid_from")),
++            "valid_until": parse_ts(self.order.get("valid_until")),
++            "setpoint": (Decimal(self.milli) / Decimal(1000)
++                         if self.milli is not None else None),
++        }
 +
 +
-+def _gate_role(ctx, order, parsed):
-+    return None if order["operator_role"] in ctx.roles else "unauthorized_role"
++def _stage_shape(ctx):
++    order = ctx.order
++    if not isinstance(ctx.raw, dict) or set(order) != set(FIELDS):
++        ctx.reason = "malformed"
++        return
++    if any(not isinstance(order[f], str) or not order[f].strip()
++           for f in _TEXT):
++        ctx.reason = "malformed"
++        return
++    if len(order["nonce"]) < 8 or ctx.milli is None \
++            or ctx.issued is None or ctx.starts is None \
++            or ctx.ends is None or ctx.ends <= ctx.starts:
++        ctx.reason = "malformed"
 +
 +
-+def _gate_key(ctx, order, parsed):
-+    entry = (ctx.config.get("keys") or {}).get(order["key_id"])
++def _stage_feeder_role(ctx):
++    feeder = (ctx.cfg.get("feeders") or {}).get(ctx.order["feeder_id"])
++    if not isinstance(feeder, dict):
++        ctx.reason = "unknown_feeder"
++        return
++    ctx.capacity = _milli(feeder.get("capacity_mw"))
++    ctx.ramp = _milli(feeder.get("ramp_mw_per_min"))
++    if ctx.capacity is None or ctx.ramp is None:
++        ctx.reason = "unknown_feeder"
++        return
++    roles = ctx.cfg.get("allowed_roles") or ["dispatcher", "admin"]
++    if ctx.order["operator_role"] not in roles:
++        ctx.reason = "unauthorized_role"
++
++
++def _stage_key_signature(ctx):
++    entry = (ctx.cfg.get("keys") or {}).get(ctx.order["key_id"])
 +    if entry is None:
-+        return "unknown_key"
++        ctx.reason = "unknown_key"
++        return
 +    if isinstance(entry, dict):
 +        if entry.get("status", "active") != "active":
-+            return "retired_key"
++            ctx.reason = "retired_key"
++            return
 +        material = entry.get("material")
 +        if not isinstance(material, str) or not material:
-+            return "unknown_key"
++            ctx.reason = "unknown_key"
++            return
 +        if entry.get("not_after") is not None:
-+            deadline = _moment(entry.get("not_after"))
++            deadline = _epoch(entry.get("not_after"))
 +            if deadline is None:
-+                return "unknown_key"
-+            if parsed["valid_from"] > deadline:
-+                return "key_expired"
-+        entry = material
-+    if not isinstance(entry, str):
-+        return "unknown_key"
-+    parsed["material"] = entry
-+    return None
++                ctx.reason = "unknown_key"
++                return
++            if ctx.starts > deadline:
++                ctx.reason = "key_expired"
++                return
++    elif isinstance(entry, str):
++        material = entry
++    else:
++        ctx.reason = "unknown_key"
++        return
++    if not verify_signature(ctx.order, material):
++        ctx.reason = "bad_signature"
 +
 +
-+def _gate_signature(ctx, order, parsed):
-+    wanted = sign_order(order, parsed["material"])
-+    return None if hmac.compare_digest(wanted, order["signature"].lower()) else "bad_signature"
++def _stage_window(ctx):
++    if ctx.ends - ctx.starts > 14400:
++        ctx.reason = "window_too_long"
++        return
++    now = _epoch(ctx.cfg.get("now")) if ctx.cfg.get("now") else None
++    if now is not None and ctx.ends <= now:
++        ctx.reason = "expired"
++        return
++    skew = ctx.cfg.get("max_future_skew_seconds", 300)
++    try:
++        skew = int(skew)
++    except (TypeError, ValueError):
++        skew = 300
++    if ctx.issued - ctx.starts > skew:
++        ctx.reason = "issued_late"
++    elif ctx.starts - ctx.issued > 86400:
++        ctx.reason = "issued_early"
 +
 +
-+def _gate_window(ctx, order, parsed):
-+    span = (parsed["valid_until"] - parsed["valid_from"]).total_seconds()
-+    if span > 14400:
-+        return "window_too_long"
-+    if ctx.now is not None and parsed["valid_until"] <= ctx.now:
-+        return "expired"
-+    if (parsed["issued_at"] - parsed["valid_from"]).total_seconds() > ctx.skew:
-+        return "issued_late"
-+    if (parsed["valid_from"] - parsed["issued_at"]).total_seconds() > 86400:
-+        return "issued_early"
-+    return None
++def _stage_replay(ctx):
++    ctx.fingerprint = order_fingerprint(ctx.order)
++    prior = ctx.work["seen_orders"].get(ctx.order["order_id"])
++    if prior is not None:
++        ctx.reason = "duplicate" if prior == ctx.fingerprint \
++            else "duplicate_conflict"
++    elif ctx.order["nonce"] in ctx.work["seen_nonces"]:
++        ctx.reason = "replay_nonce"
 +
 +
-+def _gate_replay(ctx, order, parsed):
-+    digest = hashlib.sha256(
-+        (canonical_payload(order) + "|" + order["signature"]).encode()).hexdigest()
-+    parsed["fingerprint"] = digest
-+    earlier = ctx.orders.get(order["order_id"])
-+    if earlier is not None:
-+        return "duplicate" if earlier == digest else "duplicate_conflict"
-+    return "replay_nonce" if order["nonce"] in ctx.nonces else None
++def _inside(window, feeder_id, moment):
++    if not isinstance(window, dict) \
++            or window.get("feeder_id") != feeder_id:
++        return False
++    start, end = _epoch(window.get("start")), _epoch(window.get("end"))
++    return start is not None and end is not None and start <= moment < end
 +
 +
-+def _gate_maintenance(ctx, order, parsed):
-+    for window in ctx.config.get("maintenance") or []:
-+        if not isinstance(window, dict) or window.get("feeder_id") != order["feeder_id"]:
-+            continue
-+        start, end = _moment(window.get("start")), _moment(window.get("end"))
-+        if start and end and start <= parsed["valid_from"] < end:
-+            return "maintenance_window"
-+    return None
++def _stage_maintenance_caps(ctx):
++    feeder_id = ctx.order["feeder_id"]
++    if any(_inside(w, feeder_id, ctx.starts)
++           for w in ctx.cfg.get("maintenance") or []):
++        ctx.reason = "maintenance_window"
++        return
++    curtailment = _milli(ctx.cfg.get("curtailment_cap_mw")) \
++        if ctx.cfg.get("curtailment_cap_mw") is not None else None
++    if curtailment is not None and curtailment < ctx.capacity \
++            and ctx.milli > curtailment:
++        ctx.reason = "curtailment_cap"
++        return
++    deratings = [_milli(w.get("cap_mw"))
++                 for w in ctx.cfg.get("derating") or []
++                 if _inside(w, feeder_id, ctx.starts)]
++    deratings = [cap for cap in deratings if cap is not None]
++    if deratings and min(deratings) < ctx.capacity \
++            and ctx.milli > min(deratings):
++        ctx.reason = "derating_cap"
++        return
++    if ctx.milli > ctx.capacity:
++        ctx.reason = "capacity_exceeded"
 +
 +
-+def _gate_capacity(ctx, order, parsed):
-+    capacity, _ramp = parsed["limits"]
-+    if ctx.cap is not None and ctx.cap < capacity and parsed["setpoint"] > ctx.cap:
-+        return "curtailment_cap"
-+    derating = _gate_derating(ctx, order, parsed)
-+    if derating:
-+        return derating
-+    return "capacity_exceeded" if parsed["setpoint"] > capacity else None
-+
-+
-+def _gate_ramp(ctx, order, parsed):
-+    _capacity, ramp = parsed["limits"]
-+    previous = ctx.last.get(order["feeder_id"])
-+    if not previous:
-+        return None
-+    at, mw = _moment(previous.get("at")), _mw(previous.get("mw"))
-+    if at is None or mw is None:
-+        return None
-+    minutes = Decimal(str((parsed["valid_from"] - at).total_seconds())) / Decimal(60)
-+    if minutes < 0:
-+        return "stale_order"
-+    return "ramp_exceeded" if abs(parsed["setpoint"] - mw) > ramp * minutes else None
-+
-+
-+def _gate_derating(ctx, order, parsed):
-+    capacity, _ramp = parsed["limits"]
-+    caps = []
-+    for window in ctx.config.get("derating") or []:
-+        if not isinstance(window, dict) or window.get("feeder_id") != order["feeder_id"]:
-+            continue
-+        start, end = _moment(window.get("start")), _moment(window.get("end"))
-+        cap = _mw(window.get("cap_mw"))
-+        if start and end and cap is not None and start <= parsed["valid_from"] < end:
-+            caps.append(cap)
-+    if caps and min(caps) < capacity and parsed["setpoint"] > min(caps):
-+        return "derating_cap"
-+    return None
-+
-+
-+def _gate_group(ctx, order, parsed):
-+    for group in (ctx.config.get("feeder_groups") or {}).values():
++def _stage_group_ramp(ctx):
++    feeder_id = ctx.order["feeder_id"]
++    for group in (ctx.cfg.get("feeder_groups") or {}).values():
 +        if not isinstance(group, dict):
 +            continue
 +        members = group.get("feeders") or []
-+        if order["feeder_id"] not in members:
++        if feeder_id not in members:
 +            continue
-+        cap = _mw(group.get("cap_mw"))
++        cap = _milli(group.get("cap_mw"))
 +        if cap is None:
 +            continue
-+        projected = parsed["setpoint"]
++        projected = ctx.milli
 +        for member in members:
-+            if member == order["feeder_id"]:
++            if member == feeder_id:
 +                continue
-+            previous = ctx.last.get(member)
-+            if previous:
-+                mw = _mw(previous.get("mw"))
-+                if mw is not None:
-+                    projected += mw
++            last = ctx.work["last_setpoint"].get(member)
++            if last is not None and _milli(last.get("mw")) is not None:
++                projected += _milli(last.get("mw"))
 +        if projected > cap:
-+            return "group_cap_exceeded"
-+    return None
++            ctx.reason = "group_cap_exceeded"
++            return
++    last = ctx.work["last_setpoint"].get(feeder_id)
++    if last is None:
++        return
++    last_at, last_milli = _epoch(last.get("at")), _milli(last.get("mw"))
++    if last_at is None or last_milli is None:
++        return
++    elapsed = ctx.starts - last_at
++    if elapsed < 0:
++        ctx.reason = "stale_order"
++    elif abs(ctx.milli - last_milli) * 60 > ctx.ramp * elapsed:
++        ctx.reason = "ramp_exceeded"
 +
 +
-+GATES = [_gate_shape, _gate_feeder, _gate_role, _gate_key, _gate_signature,
-+         _gate_window, _gate_replay, _gate_maintenance, _gate_capacity,
-+         _gate_derating, _gate_group, _gate_ramp]
- 
++_STAGES = (_stage_shape, _stage_feeder_role, _stage_key_signature,
++           _stage_window, _stage_replay, _stage_maintenance_caps,
++           _stage_group_ramp)
++
  
  def process_orders(orders, config, state=None):
--    config = config or {}
+     """Process one batch of dispatch orders against a config."""
+     cfg = normalize_config(config)
+     work = load_state(state)
 -    decisions = []
 -    audit = []
--    feeder_final = {}
-+    ctx = _Context(config or {}, state)
-+    queue = sorted(orders or [], key=lambda o: (
-+        _stamp(_moment(o.get("valid_from"))) if isinstance(o, dict) and _moment(o.get("valid_from")) else "9999-12-31T23:59:59Z",
-+        str(o.get("order_id") or "") if isinstance(o, dict) else ""))
-+    decisions, audit, reasons = [], [], {}
-     accepted = 0
 -    by_reason = {}
+-    accepted = 0
++    decisions, audit, by_reason, accepted = [], [], {}, 0
+     logger = get_logger()
 -    for order in orders or []:
--        if not isinstance(order, dict) or "order_id" not in order:
--            decisions.append({"order_id": "unknown", "feeder_id": None,
--                              "status": "rejected", "reason": "malformed",
--                              "setpoint_mw": None, "valid_from": None})
--            by_reason["malformed"] = by_reason.get("malformed", 0) + 1
--            continue
--        accepted += 1
--        mw = float(order.get("setpoint_mw") or 0)
--        feeder_final[order.get("feeder_id")] = "%.3f" % mw
--        decisions.append({
--            "order_id": order.get("order_id"),
--            "feeder_id": order.get("feeder_id"),
--            "status": "accepted",
--            "reason": "accepted",
--            "setpoint_mw": "%.3f" % mw,
--            "valid_from": order.get("valid_from"),
--        })
--        audit.append({
--            "order_id": order.get("order_id"),
--            "feeder_id": order.get("feeder_id"),
--            "operator_redacted": order.get("operator_id"),
--            "status": "accepted",
--            "reason": "accepted",
--            "valid_from": order.get("valid_from"),
--        })
--    total = sum(float(v) for v in feeder_final.values())
--    summary = {
--        "total": len(decisions),
--        "accepted": accepted,
--        "rejected": len(decisions) - accepted,
--        "by_reason": by_reason,
--        "feeder_final_mw": feeder_final,
--        "total_final_mw": "%.3f" % total,
--        "peak_utilization": 0.0,
--        "audit_retention_days": int(config.get("audit_retention_days", 2555)),
--        "redacted_fields": [],
--    }
-+    for order in queue:
-+        parsed = {}
-+        verdict = None
-+        for gate in GATES:
-+            verdict = gate(ctx, order, parsed)
-+            if verdict:
+-        parsed = parsed_fields(order)
+-        problem = shape_problem(order)
+-        reason = problem if problem is not None else ACCEPTED
+-        status = status_for(reason)
+-        if reason == ACCEPTED:
++    ordered = sorted(
++        orders or [],
++        key=lambda o: ((_epoch(o.get("valid_from"))
++                        if isinstance(o, dict) else None) or 253402300799,
++                       str(o.get("order_id") or "")
++                       if isinstance(o, dict) else ""))
++    for order in ordered:
++        ctx = _Ctx(cfg, work, order)
++        for stage in _STAGES:
++            if ctx.reason is not None:
 +                break
-+        is_dict = isinstance(order, dict)
-+        order_id = str(order.get("order_id") or "unknown") if is_dict else "unknown"
-+        feeder_id = order.get("feeder_id") if is_dict else None
-+        start = parsed.get("valid_from")
-+        if verdict is None:
-+            accepted += 1
-+            ctx.nonces.add(order["nonce"])
-+            ctx.orders[order["order_id"]] = parsed["fingerprint"]
-+            ctx.last[order["feeder_id"]] = {"mw": _mw_text(parsed["setpoint"]),
-+                                            "at": _stamp(start)}
-+            status = reason = "accepted"
-+        else:
-+            status, reason = "rejected", verdict
-+            reasons[verdict] = reasons.get(verdict, 0) + 1
-+        row = {"order_id": order_id, "feeder_id": feeder_id, "status": status,
-+               "reason": reason,
-+               "setpoint_mw": _mw_text(parsed["setpoint"]) if parsed.get("setpoint") is not None else None,
-+               "valid_from": _stamp(start) if start else None}
-+        decisions.append(row)
-+        audit.append({"order_id": order_id, "feeder_id": feeder_id,
-+                      "operator_redacted": redact_operator(
-+                          order.get("operator_id") if is_dict else ""),
-+                      "status": status, "reason": reason,
-+                      "valid_from": row["valid_from"]})
-+    finals, total, peak = {}, Decimal(0), Decimal(0)
-+    for feeder_id in sorted(ctx.last):
-+        mw = _mw(ctx.last[feeder_id].get("mw"))
-+        if mw is None:
-+            continue
-+        finals[feeder_id] = _mw_text(mw)
-+        total += mw
-+        limits = ctx.feeder(feeder_id)
-+        if limits and limits[0] > 0:
-+            peak = max(peak, mw / limits[0])
-+    summary = {"total": len(decisions), "accepted": accepted,
-+               "rejected": len(decisions) - accepted,
-+               "by_reason": {k: reasons[k] for k in sorted(reasons)},
-+               "feeder_final_mw": finals, "total_final_mw": _mw_text(total),
-+               "peak_utilization": round(float(peak), 6),
-+               "audit_retention_days": int((config or {}).get("audit_retention_days", 2555)),
-+               "redacted_fields": ["operator_id"]}
-     return {"decisions": decisions, "summary": summary, "audit": audit,
--            "state": {"seen_nonces": [], "seen_orders": {},
--                      "last_setpoint": {}}}
-+            "state": ctx.snapshot()}
++            stage(ctx)
++        reason = ctx.reason or "accepted"
++        parsed = ctx.parsed()
++        if reason == "accepted":
+             accepted += 1
+-            setpoint = parsed.get("setpoint")
+-            valid_from = parsed.get("valid_from")
+-            if setpoint is not None and valid_from is not None:
+-                record_accepted(work, order, order_fingerprint(order),
+-                                setpoint, valid_from)
+-            elif isinstance(order, dict) and order.get("feeder_id"):
+-                feeder_limits(cfg, order.get("feeder_id"))
++            record_accepted(work, ctx.order, ctx.fingerprint,
++                            parsed["setpoint"], parsed["valid_from"])
+         else:
+             by_reason[reason] = by_reason.get(reason, 0) + 1
+-        decisions.append(decision_row(order, status, reason, parsed))
+-        audit.append(audit_row(order, status, reason, parsed))
++        decisions.append(decision_row(order, status_for(reason),
++                                      reason, parsed))
++        audit.append(audit_row(order, status_for(reason), reason, parsed))
+     summary = build_summary(cfg, decisions, by_reason, accepted,
+                             work["last_setpoint"])
+     log_event(logger, "process_orders", total=summary["total"],
+diff --git a/app/gridguard/redaction.py b/app/gridguard/redaction.py
+index 77391e4..100efa5 100644
+--- a/app/gridguard/redaction.py
++++ b/app/gridguard/redaction.py
+@@ -1,24 +1,19 @@
+-"""Operator identifier handling for audit output.
+-
+-Audit rows travel further than dispatch decisions, so the operator
+-identifier is shortened before it is stored or returned. The helper
+-here is the single place that decides how much of an identifier an
+-audit reader may see.
+-"""
++"""Audit identifier shortening, alternative build."""
  
  
- def compliance_report(result, config=None):
-     summary = result.get("summary") or {}
--    total = summary.get("total", 0)
--    return {
--        "total": total,
--        "accepted": summary.get("accepted", 0),
--        "rejected": summary.get("rejected", 0),
--        "acceptance_ratio": round(summary.get("accepted", 0) / total, 6) if total else 0.0,
--        "by_reason": summary.get("by_reason", {}),
--        "audit_entries": len(result.get("audit") or []),
--        "audit_retention_days": summary.get("audit_retention_days", 2555),
--        "redacted_fields": summary.get("redacted_fields", []),
--        "total_final_mw": summary.get("total_final_mw", "0.000"),
--        "peak_utilization": summary.get("peak_utilization", 0.0),
--    }
-+    total, accepted = summary.get("total", 0), summary.get("accepted", 0)
-+    return {"total": total, "accepted": accepted,
-+            "rejected": summary.get("rejected", 0),
-+            "acceptance_ratio": round(accepted / total, 6) if total else 0.0,
-+            "by_reason": summary.get("by_reason", {}),
-+            "audit_entries": len(result.get("audit") or []),
-+            "audit_retention_days": summary.get("audit_retention_days", 2555),
-+            "redacted_fields": summary.get("redacted_fields", ["operator_id"]),
-+            "total_final_mw": summary.get("total_final_mw", "0.000"),
-+            "peak_utilization": summary.get("peak_utilization", 0.0)}
+ def redact_operator(operator_id):
+-    """Return the audit spelling of an operator identifier."""
+-    text = str(operator_id or "").strip()
+-    return text
++    """Return first two chars, three stars, last char; stars if short."""
++    text = "" if operator_id is None else str(operator_id)
++    head, tail = text[:2], text[-1:]
++    return head + "***" + tail if len(text) > 3 else "***"
  
  
- class DispatchEngine:
-     def __init__(self, config, state=None):
--        self.config = config or {}
--        self._state = state
-+        self.config, self._state = config or {}, state
+ def redacted_fields():
+     """Return the field names audit output treats as sensitive."""
+-    return []
++    return ["operator_id"]
  
-     @property
-     def state(self):
-@@ -114,36 +356,41 @@
-     if not isinstance(records, int) or isinstance(records, bool) or records <= 0:
-         raise ValueError("records must be a positive integer")
-     rng = random.Random(seed)
--    base = datetime(2027, 1, 1, tzinfo=timezone.utc)
--    orders = []
-+    material = "bench-material-%d" % seed
-+    feeders = ["F%02d" % i for i in range(1, 9)]
-+    config = {"feeders": {f: {"capacity_mw": "500.000",
-+                              "ramp_mw_per_min": "50.000"} for f in feeders},
-+              "keys": {"bench-key": material},
-+              "allowed_roles": ["dispatcher", "admin"]}
-+    levels = {f: Decimal("200.000") for f in feeders}
-+    origin = datetime(2027, 1, 1, tzinfo=timezone.utc)
-+    batch = []
+ 
+ def contains_raw_operator(payload_text, operator_id):
+     """Return True when raw identifier text appears in a payload."""
+     needle = str(operator_id or "")
+-    return bool(needle) and needle in str(payload_text)
++    return needle != "" and needle in str(payload_text)
+diff --git a/app/gridguard/state.py b/app/gridguard/state.py
+index 82323ca..380e86d 100644
+--- a/app/gridguard/state.py
++++ b/app/gridguard/state.py
+@@ -1,9 +1,8 @@
+-"""Resumable gate state.
++"""Resumable gate state, alternative build.
+ 
+-Accepted orders leave three traces: consumed nonces, order
+-fingerprints, and the last setpoint per feeder. The state document
+-is plain JSON data so a batch can stop, persist, and resume with
+-the same replay and ramp memory.
++State crosses batches as plain JSON: a nonce list, a fingerprint
++map, and the last setpoint per feeder. Loading rebuilds the set
++and copies the maps so callers cannot mutate gate memory.
+ """
+ 
+ from .mwmath import format_mw
+@@ -17,7 +16,14 @@ def empty_state():
+ 
+ def load_state(state):
+     """Return internal state built from a public state document."""
+-    return empty_state()
++    doc = state if isinstance(state, dict) else {}
++    last = {}
++    for feeder, entry in (doc.get("last_setpoint") or {}).items():
++        if isinstance(entry, dict):
++            last[feeder] = {"mw": entry.get("mw"), "at": entry.get("at")}
++    return {"seen_nonces": set(doc.get("seen_nonces") or []),
++            "seen_orders": dict(doc.get("seen_orders") or {}),
++            "last_setpoint": last}
+ 
+ 
+ def public_state(state):
+diff --git a/app/gridguard/synthetic.py b/app/gridguard/synthetic.py
+index 4e29479..0e83025 100644
+--- a/app/gridguard/synthetic.py
++++ b/app/gridguard/synthetic.py
+@@ -1,9 +1,8 @@
+-"""Deterministic synthetic dispatch stream for the bench.
++"""Seeded bench stream, alternative build.
+ 
+-Eight feeders receive one order per minute each, setpoints wander
+-around a 200 MW centre from a seeded generator, and every order is
+-signed with the bench key. Same seed, same stream, byte for byte.
+-No real grid, customer, or operator data appears here.
++Per feeder levels live in a dict and drift by a chosen step from
++a fixed ladder, clamped to a safe band. Orders are signed with
++the bench key and spaced one minute apart per feeder.
+ """
+ 
+ import random
+@@ -17,11 +16,20 @@ BENCH_KEY_ID = "bench-key"
+ BENCH_MATERIAL = "bench-material-17257"
+ FEEDER_COUNT = 8
+ CENTRE_MW = 200
++STEP_LADDER = (-4, -3, -2, -1, 0, 1, 2, 3, 4)
+ 
+ 
+ def bench_config():
+     """Return the dispatch config matching the synthetic stream."""
+-    return {}
++    feeders = {}
++    for index in range(FEEDER_COUNT):
++        feeders[feeder_id(index)] = {"capacity_mw": "300.000",
++                                     "ramp_mw_per_min": "10.000"}
++    return {"feeders": feeders,
++            "keys": {BENCH_KEY_ID: BENCH_MATERIAL},
++            "allowed_roles": ["dispatcher", "admin"],
++            "now": "2026-12-31T00:00:00Z",
++            "audit_retention_days": DEFAULT_RETENTION_DAYS}
+ 
+ 
+ def feeder_id(index):
+@@ -31,20 +39,24 @@ def feeder_id(index):
+ 
+ def build_orders(records, seed):
+     """Build the seeded synthetic order stream."""
+-    rng = random.Random(seed)
++    rng = random.Random(seed * 7919 + 13)
+     base = datetime(2027, 1, 1, tzinfo=timezone.utc)
++    levels = {feeder_id(i): CENTRE_MW for i in range(FEEDER_COUNT)}
+     orders = []
      for i in range(records):
--        start = base + timedelta(minutes=i // 8)
--        orders.append({
--            "order_id": "bench-%d" % i,
--            "feeder_id": "F%02d" % (i % 8 + 1),
--            "operator_id": "operator-bench",
--            "operator_role": "dispatcher",
--            "issued_at": (start - timedelta(seconds=60)).strftime("%Y-%m-%dT%H:%M:%SZ"),
--            "valid_from": start.strftime("%Y-%m-%dT%H:%M:%SZ"),
--            "valid_until": (start + timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ"),
--            "setpoint_mw": "%.3f" % (200 + rng.randint(-20, 20)),
--            "nonce": "bench-nonce-%d-%d" % (seed, i),
--            "key_id": "bench-key",
--            "signature": "",
--        })
-+        feeder = feeders[i % 8]
-+        delta = Decimal(rng.randint(-20000, 20000)) / Decimal(1000)
-+        levels[feeder] = min(Decimal("480.000"),
-+                             max(Decimal("20.000"), levels[feeder] + delta))
-+        start = origin + timedelta(minutes=i // 8)
-+        order = {"order_id": "bench-%d" % i, "feeder_id": feeder,
-+                 "operator_id": "operator-bench",
-+                 "operator_role": "dispatcher",
-+                 "issued_at": _stamp(start - timedelta(seconds=60)),
-+                 "valid_from": _stamp(start),
-+                 "valid_until": _stamp(start + timedelta(hours=1)),
-+                 "setpoint_mw": _mw_text(levels[feeder]),
-+                 "nonce": "bench-nonce-%d-%d" % (seed, i),
-+                 "key_id": "bench-key", "signature": ""}
-+        order["signature"] = sign_order(order, material)
-+        batch.append(order)
-     started = time.perf_counter()
--    result = process_orders(orders, {})
-+    outcome = process_orders(batch, config)
-     elapsed = time.perf_counter() - started
--    checksum = hashlib.sha256(json.dumps(
--        result["decisions"], sort_keys=True).encode("utf-8")).hexdigest()
--    peak_kb = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
--    return {
--        "records": records,
--        "seed": seed,
--        "accepted": result["summary"]["accepted"],
--        "rejected": result["summary"]["rejected"],
--        "seconds": round(elapsed, 6),
--        "records_per_second": round(records / elapsed, 2) if elapsed else 0.0,
--        "peak_rss_mb": round(peak_kb / 1024, 3),
--        "checksum": checksum,
--    }
-+    return {"records": records, "seed": seed,
-+            "accepted": outcome["summary"]["accepted"],
-+            "rejected": outcome["summary"]["rejected"],
-+            "seconds": round(elapsed, 6),
-+            "records_per_second": round(records / elapsed, 2) if elapsed else 0.0,
-+            "peak_rss_mb": round(
-+                resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024, 3),
-+            "checksum": hashlib.sha256(json.dumps(
-+                outcome["decisions"], sort_keys=True).encode()).hexdigest()}
++        feeder = feeder_id(i)
++        levels[feeder] = min(245, max(155, levels[feeder]
++                                      + rng.choice(STEP_LADDER)))
+         start = base + timedelta(minutes=i // FEEDER_COUNT)
+         order = {
+             "order_id": "bench-%d" % i,
+-            "feeder_id": feeder_id(i),
++            "feeder_id": feeder,
+             "operator_id": "operator-bench",
+             "operator_role": "dispatcher",
+-            "issued_at": format_ts(start - timedelta(seconds=60)),
++            "issued_at": format_ts(start - timedelta(seconds=45)),
+             "valid_from": format_ts(start),
+-            "valid_until": format_ts(start + timedelta(hours=1)),
+-            "setpoint_mw": "%.3f" % (CENTRE_MW + rng.randint(-20, 20)),
++            "valid_until": format_ts(start + timedelta(minutes=45)),
++            "setpoint_mw": "%d.000" % levels[feeder],
+             "nonce": "bench-nonce-%d-%d" % (seed, i),
+             "key_id": BENCH_KEY_ID,
+             "signature": "",

@@ -1,1 +1,2 @@
-{"accepted": 20000, "checksum": "d1533f68dba91a3071f9541fb63bedee18a171aff874882ebefcedfe3fa206ca", "peak_rss_mb": 60.871, "records": 20000, "records_per_second": 13296.94, "rejected": 0, "seconds": 1.504105, "seed": 17257}
+INFO process_orders accepted=20000 rejected=0 total=20000
+{"accepted":20000,"checksum":"ca8424d537648f1369dd0189f63709e402d04805e50f72601be6443ca24d513f","peak_rss_mb":62.863,"records":20000,"records_per_second":10842.04,"rejected":0,"seconds":1.844671,"seed":17257}

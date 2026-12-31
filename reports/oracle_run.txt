@@ -1,6 +1,81 @@
-................................................................
+INFO process_orders accepted=1 rejected=0 total=1
+INFO process_orders accepted=0 rejected=1 total=1
+......INFO process_orders accepted=4000 rejected=0 total=4000
+.INFO process_orders accepted=800 rejected=0 total=800
+INFO process_orders accepted=800 rejected=0 total=800
+INFO process_orders accepted=800 rejected=0 total=800
+..INFO process_orders accepted=1 rejected=0 total=1
+.INFO process_orders accepted=1 rejected=1 total=2
+.INFO process_orders accepted=2 rejected=0 total=2
+.INFO process_orders accepted=0 rejected=0 total=0
+..INFO process_orders accepted=0 rejected=1 total=1
+.INFO process_orders accepted=1 rejected=0 total=1
+.INFO process_orders accepted=0 rejected=1 total=1
+.INFO process_orders accepted=1 rejected=0 total=1
+.INFO process_orders accepted=1 rejected=0 total=1
+.INFO process_orders accepted=1 rejected=0 total=1
+INFO process_orders accepted=0 rejected=1 total=1
+.INFO process_orders accepted=1 rejected=0 total=1
+.INFO process_orders accepted=1 rejected=0 total=1
+.INFO process_orders accepted=0 rejected=1 total=1
+.INFO process_orders accepted=1 rejected=0 total=1
+.INFO process_orders accepted=0 rejected=1 total=1
+.INFO process_orders accepted=1 rejected=0 total=1
+.INFO process_orders accepted=0 rejected=1 total=1
+.INFO process_orders accepted=2 rejected=0 total=2
+.INFO process_orders accepted=2 rejected=0 total=2
+.INFO process_orders accepted=1 rejected=1 total=2
+.INFO process_orders accepted=1 rejected=0 total=1
+INFO process_orders accepted=0 rejected=1 total=1
+.INFO process_orders accepted=1 rejected=1 total=2
+.INFO process_orders accepted=1 rejected=1 total=2
+.INFO process_orders accepted=2 rejected=0 total=2
+.INFO process_orders accepted=1 rejected=1 total=2
+.INFO process_orders accepted=1 rejected=1 total=2
+.INFO process_orders accepted=1 rejected=0 total=1
+INFO process_orders accepted=0 rejected=1 total=1
+.INFO process_orders accepted=0 rejected=1 total=1
+.INFO process_orders accepted=0 rejected=1 total=1
+.INFO process_orders accepted=0 rejected=1 total=1
+.INFO process_orders accepted=0 rejected=1 total=1
+.INFO process_orders accepted=0 rejected=1 total=1
+.INFO process_orders accepted=0 rejected=1 total=1
+.INFO process_orders accepted=0 rejected=1 total=1
+.INFO process_orders accepted=0 rejected=1 total=1
+.INFO process_orders accepted=0 rejected=1 total=1
+.INFO process_orders accepted=0 rejected=1 total=1
+.INFO process_orders accepted=0 rejected=1 total=1
+.INFO process_orders accepted=0 rejected=1 total=1
+.INFO process_orders accepted=1 rejected=0 total=1
+.INFO process_orders accepted=1 rejected=0 total=1
+..INFO process_orders accepted=0 rejected=1 total=1
+..INFO process_orders accepted=0 rejected=1 total=1
+.INFO process_orders accepted=0 rejected=1 total=1
+.INFO process_orders accepted=0 rejected=1 total=1
+.INFO process_orders accepted=1 rejected=0 total=1
+.INFO process_orders accepted=0 rejected=1 total=1
+.INFO process_orders accepted=0 rejected=1 total=1
+.INFO process_orders accepted=1 rejected=0 total=1
+.INFO process_orders accepted=0 rejected=1 total=1
+.INFO process_orders accepted=1 rejected=0 total=1
+.INFO process_orders accepted=2 rejected=0 total=2
+.INFO process_orders accepted=1 rejected=1 total=2
+.INFO process_orders accepted=2 rejected=0 total=2
+.INFO process_orders accepted=0 rejected=1 total=1
+.INFO process_orders accepted=1 rejected=0 total=1
+.sINFO process_orders accepted=1 rejected=0 total=1
+INFO dispatch accepted=1 cached=1 stored=1 total=1
+.INFO process_orders accepted=0 rejected=1 total=1
+INFO dispatch accepted=0 cached=1 stored=1 total=1
+.INFO health_probe status=ok
+.INFO health_probe status=ok
+INFO process_orders accepted=1 rejected=0 total=1
+INFO dispatch accepted=1 cached=1 stored=1 total=1
+.INFO process_orders accepted=1 rejected=0 total=1
+INFO dispatch accepted=1 cached=1 stored=1 total=1
+.
 ----------------------------------------------------------------------
-Ran 64 tests in 0.744s
+Ran 74 tests in 1.412s
 
-OK
-oracle exit=0 expected=pass elapsed_s=0.855
+OK (skipped=1)
+oracle exit=0 expected=pass elapsed_s=1.59
