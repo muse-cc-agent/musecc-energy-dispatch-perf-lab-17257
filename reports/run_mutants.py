@@ -132,7 +132,7 @@ def main():
                 originals[rel] = (work / rel).read_text(encoding="utf-8")
         for name, rel, old, new in MUTANTS:
             original = originals[rel]
-            if original.count(old) < 1:
+            if original.count(old) != 1:
                 results.append({"mutant": name, "status": "not_applied",
                                 "detected": False})
                 print("%s NOT_APPLIED" % name)

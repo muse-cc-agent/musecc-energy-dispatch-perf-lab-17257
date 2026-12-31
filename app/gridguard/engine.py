@@ -15,7 +15,6 @@ from .compliance import build_summary
 from .compliance import compliance_report as _compliance_report
 from .config import normalize_config
 from .errors import ACCEPTED, describe_reason
-from .gates import feeder_limits
 from .logging_setup import get_logger, log_event
 from .redaction import redact_operator
 from .state import load_state, public_state, record_accepted
@@ -47,8 +46,6 @@ def process_orders(orders, config, state=None):
             if setpoint is not None and valid_from is not None:
                 record_accepted(work, order, order_fingerprint(order),
                                 setpoint, valid_from)
-            elif isinstance(order, dict) and order.get("feeder_id"):
-                feeder_limits(cfg, order.get("feeder_id"))
         else:
             by_reason[reason] = by_reason.get(reason, 0) + 1
         decisions.append(decision_row(order, status, reason, parsed))

@@ -92,10 +92,10 @@ index fe810ac..c065fe8 100644
 +    blob = canonical_payload(order) + "#" + str(order.get("signature") or "")
 +    return hashlib.sha256(blob.encode("utf-8")).hexdigest()
 diff --git a/app/gridguard/engine.py b/app/gridguard/engine.py
-index e4ab395..b0e9362 100644
+index 241c1e5..b0e9362 100644
 --- a/app/gridguard/engine.py
 +++ b/app/gridguard/engine.py
-@@ -1,58 +1,272 @@
+@@ -1,55 +1,272 @@
 -"""GridGuard dispatch order gate.
 +"""GridGuard gate, alternative integer pipeline build.
  
@@ -126,7 +126,6 @@ index e4ab395..b0e9362 100644
  from .compliance import compliance_report as _compliance_report
  from .config import normalize_config
 -from .errors import ACCEPTED, describe_reason
--from .gates import feeder_limits
 +from .errors import describe_reason
  from .logging_setup import get_logger, log_event
  from .redaction import redact_operator
@@ -384,8 +383,6 @@ index e4ab395..b0e9362 100644
 -            if setpoint is not None and valid_from is not None:
 -                record_accepted(work, order, order_fingerprint(order),
 -                                setpoint, valid_from)
--            elif isinstance(order, dict) and order.get("feeder_id"):
--                feeder_limits(cfg, order.get("feeder_id"))
 +            record_accepted(work, ctx.order, ctx.fingerprint,
 +                            parsed["setpoint"], parsed["valid_from"])
          else:

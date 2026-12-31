@@ -63,11 +63,6 @@ def ratio(part, whole):
     return Decimal(part) / whole
 
 
-def move_mw(previous, current):
-    """Return the absolute setpoint move between two amounts."""
-    return abs(Decimal(current) - Decimal(previous))
-
-
 def allowed_move(ramp_per_min, minutes):
     """Return the largest move a ramp rate allows over minutes."""
     return Decimal(ramp_per_min) * Decimal(str(minutes))

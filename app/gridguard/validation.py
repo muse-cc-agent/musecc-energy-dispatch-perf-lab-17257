@@ -10,10 +10,6 @@ from .errors import MALFORMED
 from .mwmath import parse_mw
 from .timeutil import parse_ts
 
-TEXT_FIELDS = ("order_id", "feeder_id", "operator_id", "operator_role",
-               "nonce", "key_id", "signature")
-MIN_NONCE_LENGTH = 8
-
 
 def parsed_fields(order):
     """Return parsed timestamps and setpoint for a raw order."""

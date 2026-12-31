@@ -350,8 +350,6 @@ class AuditAndComplianceTests(unittest.TestCase):
         self.assertEqual(result["summary"]["total_final_mw"], "0.300")
 
 
-if __name__ == "__main__":
-    unittest.main()
 
 
 class ConfigVariantTests(unittest.TestCase):
@@ -462,3 +460,7 @@ class TopologyAndKeyLifetimeTests(unittest.TestCase):
             "not_after": "2027-01-01T01:00:00Z"}})
         result = process_orders([make_order()], config)
         self.assertEqual(reason_of(result), "accepted")
+
+
+if __name__ == "__main__":
+    unittest.main()

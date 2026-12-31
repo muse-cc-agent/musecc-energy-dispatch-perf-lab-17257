@@ -11,7 +11,6 @@ from datetime import datetime, timedelta, timezone
 
 UTC = timezone.utc
 WIRE_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
-FAR_FUTURE = "9999-12-31T23:59:59Z"
 
 
 def parse_ts(value):
@@ -41,14 +40,9 @@ def normalize_ts(value):
     return format_ts(parsed) if parsed is not None else None
 
 
-def seconds_between(earlier, later):
-    """Return signed seconds from earlier to later as a float."""
-    return (later - earlier).total_seconds()
-
-
 def minutes_between(earlier, later):
     """Return signed minutes from earlier to later as a float."""
-    return seconds_between(earlier, later) / 60.0
+    return (later - earlier).total_seconds() / 60.0
 
 
 def add_seconds(moment, seconds):
@@ -59,16 +53,6 @@ def add_seconds(moment, seconds):
 def in_window(moment, start, end):
     """Return True when moment lies in the half open window."""
     return start is not None and end is not None and start <= moment < end
-
-
-def sort_stamp(value):
-    """Return a sortable stamp for a raw valid_from value.
-
-    Unparseable values sort after every real instant so malformed
-    rows land at the end of a batch instead of crashing the sort.
-    """
-    parsed = parse_ts(value)
-    return format_ts(parsed) if parsed is not None else FAR_FUTURE
 
 
 def epoch_seconds(moment):

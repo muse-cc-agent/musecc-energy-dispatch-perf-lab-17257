@@ -12,8 +12,6 @@ from dataclasses import dataclass
 
 DEFAULT_SKEW_SECONDS = 300
 DEFAULT_RETENTION_DAYS = 2555
-MAX_WINDOW_SECONDS = 14400
-MAX_ISSUED_EARLY_SECONDS = 86400
 DEMO_KEY_MATERIAL = "gridguard-live-material-17257"
 
 
@@ -45,25 +43,12 @@ def normalize_config(config):
     return cfg
 
 
-def allowed_roles(config):
-    """Return the set of roles permitted to dispatch."""
-    return set(normalize_config(config).get("allowed_roles") or [])
-
-
 def retention_days(config):
     """Return the audit retention horizon in days."""
     try:
         return int(normalize_config(config)["audit_retention_days"])
     except (TypeError, ValueError):
         return DEFAULT_RETENTION_DAYS
-
-
-def skew_seconds(config):
-    """Return the issued after valid_from tolerance in seconds."""
-    try:
-        return int(normalize_config(config)["max_future_skew_seconds"])
-    except (TypeError, ValueError):
-        return DEFAULT_SKEW_SECONDS
 
 
 @dataclass

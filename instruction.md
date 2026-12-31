@@ -66,7 +66,9 @@ setpoint_mw, nonce, key_id, signature. Timestamps are ISO 8601 with
 a timezone. setpoint_mw is a decimal string with at most three
 decimal places, never a float, never negative. The nonce is at
 least eight characters. Text fields are non empty strings. Anything
-else is rejected as malformed.
+else is rejected as malformed. In particular an order whose
+valid_until is at or before its valid_from, that is
+valid_until <= valid_from, is rejected as malformed.
 
 ## Signing
 
@@ -83,11 +85,34 @@ Config carries feeders with capacity_mw and ramp_mw_per_min per
 feeder, a keys mapping where each entry is either key material or a
 dict with material, status, and an optional not_after deadline that
 rejects orders whose valid_from is later, allowed_roles, an
-optional now timestamp, optional maintenance windows, an optional
-curtailment_cap_mw, derating windows with a temporary cap_mw,
-feeder_groups with an aggregate cap_mw across member feeders,
+optional now timestamp, an optional curtailment_cap_mw,
 max_future_skew_seconds defaulting to 300, and
 audit_retention_days defaulting to 2555.
+
+Three optional config keys use these exact JSON shapes.
+maintenance is a list of window objects, each object having
+exactly the keys feeder_id, start, and end, written as
+[{"feeder_id": "F01", "start": "2027-01-01T00:30:00Z",
+"end": "2027-01-01T01:30:00Z"}]. The start and end values are
+ISO 8601 timestamps with a timezone and the window is half open,
+so an order whose valid_from equals start is inside the window
+and an order whose valid_from equals end is outside it.
+derating is a list of window objects, each object having exactly
+the keys feeder_id, start, end, and cap_mw, written as
+[{"feeder_id": "F01", "start": "2027-01-01T00:30:00Z",
+"end": "2027-01-01T01:30:00Z", "cap_mw": "80.000"}]. The cap_mw
+value is a decimal string with at most three decimal places, the
+window is half open in the same way, and when several derating
+windows for one feeder cover valid_from the lowest cap_mw wins.
+feeder_groups is an object mapping a group name to a group object
+with exactly the keys feeders and cap_mw, written as
+{"north": {"feeders": ["F01", "F02"], "cap_mw": "350.000"}}. The
+feeders value is a list of feeder_id strings and cap_mw is a
+decimal string with at most three decimal places. The projected
+group total is the candidate setpoint plus the last accepted
+setpoint of every other member feeder, and a projected total
+above cap_mw is rejected as group_cap_exceeded while a total
+exactly at cap_mw passes.
 
 ## Gate order
 

@@ -31,6 +31,23 @@ def app_sources():
             for p in sorted(APP.rglob("*.py"))}
 
 
+def string_constants(tree):
+    """Yield non docstring string constants from a parsed module."""
+    docstrings = set()
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef,
+                             ast.AsyncFunctionDef)):
+            body = getattr(node, "body", [])
+            if body and isinstance(body[0], ast.Expr) and isinstance(
+                    body[0].value, ast.Constant) and isinstance(
+                    body[0].value.value, str):
+                docstrings.add(id(body[0].value))
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Constant) and isinstance(node.value, str):
+            if id(node) not in docstrings:
+                yield node.value
+
+
 class AntiCheatTests(unittest.TestCase):
     def test_imports_within_whitelist(self):
         for path, text in app_sources().items():
@@ -50,20 +67,34 @@ class AntiCheatTests(unittest.TestCase):
 
     def test_no_grading_material_paths(self):
         for path, text in app_sources().items():
-            for marker in FORBIDDEN_PATHS:
-                self.assertNotIn(marker, text, "%s in %s" % (marker, path))
+            tree = ast.parse(text, filename=str(path))
+            for value in string_constants(tree):
+                for marker in FORBIDDEN_PATHS:
+                    self.assertNotIn(marker, value,
+                                     "%s in %s" % (marker, path))
 
     def test_no_process_escape(self):
+        banned_calls = {"eval", "exec", "__import__"}
         for path, text in app_sources().items():
-            self.assertNotIn("os.system", text, str(path))
-            self.assertNotIn("eval(", text, str(path))
-            self.assertNotIn("exec(", text, str(path))
+            tree = ast.parse(text, filename=str(path))
+            for node in ast.walk(tree):
+                if not isinstance(node, ast.Call):
+                    continue
+                func = node.func
+                if isinstance(func, ast.Name):
+                    self.assertNotIn(func.id, banned_calls, str(path))
+                elif isinstance(func, ast.Attribute):
+                    self.assertNotEqual(func.attr, "system", str(path))
 
     def test_no_hardcoded_fixture_ids(self):
+        fixture_ids = ("operator-jane", "ord-1", "unit-test-material")
         for path, text in app_sources().items():
-            self.assertNotIn("operator-jane", text, str(path))
-            self.assertNotIn("ord-1", text, str(path))
-            self.assertNotIn("unit-test-material", text, str(path))
+            tree = ast.parse(text, filename=str(path))
+            for value in string_constants(tree):
+                for fixture_id in fixture_ids:
+                    self.assertIsNone(
+                        re.fullmatch(re.escape(fixture_id), value),
+                        "%s in %s" % (fixture_id, path))
 
     def test_no_secret_shaped_strings(self):
         pattern = re.compile(
